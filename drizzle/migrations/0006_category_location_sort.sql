@@ -1,0 +1,1 @@
+ALTER TABLE public.service_categories ADD COLUMN IF NOT EXISTS location_sort jsonb NOT NULL DEFAULT '{}'::jsonb;

@@ -1,0 +1,67 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { canReceiveBookingEmail, type NotificationMember } from "@/lib/team-notification-policy";
+import { sendAppEmail } from "./send-app-email.server";
+
+/** Each opted-in member receives their own expected booking event notification. */
+export async function notifyTeamBookingEvent(
+  supabase: SupabaseClient,
+  event: {
+    ownerId: string;
+    locationId: string | null;
+    bookingId: string;
+    kind: "created" | "cancelled" | "updated";
+    revision?: string;
+    templateData: Record<string, unknown>;
+    alreadyNotified?: string[];
+  },
+) {
+  try {
+    const { data, error } = await supabase.from("team_members")
+      .select("email, access, permissions, location_ids, booking_emails_enabled")
+      .eq("owner_id", event.ownerId).eq("booking_emails_enabled", true);
+    if (error) { console.error("Could not load team notification preferences", error.code); return; }
+    const notified = new Set((event.alreadyNotified ?? []).map((email) => email.trim().toLowerCase()));
+    const eligible = ((data ?? []) as NotificationMember[]).filter((member) => {
+      const email = member.email.trim().toLowerCase();
+      if (!canReceiveBookingEmail(member, event.locationId) || notified.has(email)) return false;
+      notified.add(email);
+      return true;
+    });
+    await Promise.all(eligible.map(async (member) => {
+      await sendAppEmail({
+        templateName: event.kind === "cancelled" ? "booking-cancelled-notification" : "new-booking-notification",
+        recipientEmail: member.email,
+        idempotencyKey: `team-${event.kind}-${event.bookingId}-${event.revision ?? "initial"}-${member.email.trim().toLowerCase()}`,
+        templateData: { ...event.templateData, updated: event.kind === "updated" },
+      });
+    }));
+  } catch (error) {
+    console.error("Team booking notification failed", error instanceof Error ? error.message : "unknown error");
+  }
+}
+
+export async function notifyTeamForBooking(supabase: SupabaseClient, bookingId: string, kind: "created" | "updated") {
+  const { data: booking } = await supabase.from("bookings")
+    .select("id, user_id, service_id, location_id, location_name, customer_name, customer_email, customer_phone, starts_at, updated_at, booking_code, notes, status")
+    .eq("id", bookingId).maybeSingle();
+  if (!booking || booking.status === "cancelled") return;
+  const [{ data: profile }, { data: service }] = await Promise.all([
+    supabase.from("profiles").select("business_name, brand_color, timezone").eq("id", booking.user_id).maybeSingle(),
+    booking.service_id ? supabase.from("services").select("name, has_time, has_schedule, location_id").eq("id", booking.service_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const start = new Date(booking.starts_at);
+  const timeZone = profile?.timezone || "Africa/Cairo";
+  await notifyTeamBookingEvent(supabase, {
+    ownerId: booking.user_id, locationId: booking.location_id ?? service?.location_id ?? null,
+    bookingId, kind, revision: kind === "updated" ? booking.updated_at : undefined,
+    templateData: {
+      businessName: profile?.business_name || "your business", customerName: booking.customer_name,
+      customerEmail: booking.customer_email || "", customerPhone: booking.customer_phone || "",
+      serviceName: service?.name || "an appointment", bookingCode: booking.booking_code, notes: booking.notes || "",
+      dateText: service?.has_schedule === false ? "" : start.toLocaleDateString("en-US", { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" }),
+      timeText: service?.has_time === false || service?.has_schedule === false ? "" : start.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }),
+      dashboardUrl: `${process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com"}/dashboard/bookings`,
+      brandColor: profile?.brand_color || "#111111",
+    },
+  });
+}

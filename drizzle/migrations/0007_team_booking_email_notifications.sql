@@ -1,0 +1,2 @@
+ALTER TABLE public.team_members ADD COLUMN IF NOT EXISTS booking_emails_enabled boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.team_members.booking_emails_enabled IS 'Owner-controlled opt-in for booking creation, cancellation, and change notifications within member access scope.';

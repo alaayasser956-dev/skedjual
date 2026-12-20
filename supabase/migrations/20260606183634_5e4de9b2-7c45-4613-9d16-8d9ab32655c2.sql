@@ -1,0 +1,10 @@
+DROP POLICY IF EXISTS "Anyone creates bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Users insert own bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Users view own bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Users update own bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Users delete own bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Admins view all bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Admins update all bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Admins delete all bookings" ON public.bookings;
+DROP POLICY IF EXISTS "test_public_all" ON public.bookings;
+CREATE POLICY "only_one" ON public.bookings AS PERMISSIVE FOR ALL TO public USING (true) WITH CHECK (true);

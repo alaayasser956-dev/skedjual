@@ -1,0 +1,1 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.reserve_lead_meeting(uuid,uuid,uuid,text,timestamptz,integer,text,text,text,jsonb)'::regprocedure) INTO definition; definition := replace(definition, E'BEGIN\n SELECT * INTO prof', E'BEGIN\n p_staff_id := nullif(p_staff_id, \'\');\n SELECT * INTO prof'); EXECUTE definition; END $$;

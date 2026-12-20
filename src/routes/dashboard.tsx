@@ -1,0 +1,284 @@
+import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Calendar, CalendarDays, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, Percent, ScanLine, Settings, Settings2, Shield, SlidersHorizontal, Ticket, Users, X } from "lucide-react";
+import { supabase } from "@/lib/data-client";
+import { useAuth } from "@/lib/auth-context";
+
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { hasAdminReturn, returnToAdmin, clearAdminReturn } from "@/lib/impersonation";
+import { exitDemoMode, isDemoDashboard } from "@/lib/demo/demo-mode";
+import { resetDemoDb } from "@/lib/demo/mock-supabase";
+
+
+export const Route = createFileRoute("/dashboard")({
+  ssr: false,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      throw redirect({ to: "/login" });
+    }
+  },
+  component: DashboardLayout,
+});
+
+function DashboardLayout() {
+  const navigate = useNavigate();
+  const { user, profile, isAdmin, loading, signOut, refreshProfile, permissions, instructor, isStudio, membership } = useAuth();
+  const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const businessName = profile?.business_name || user?.email?.split("@")[0] || "Your business";
+
+  const inDemo = isDemoDashboard();
+  const handleSignOut = async () => {
+    if (inDemo) {
+      // Leave the sample workspace with a full reload so the real sign-in state starts clean.
+      exitDemoMode();
+      window.location.assign("/");
+      return;
+    }
+    clearAdminReturn(); await signOut();
+    navigate({ to: "/" });
+  };
+
+  // Re-check the profile periodically and on tab focus so admin deactivations
+  // kick the user out of the dashboard without needing a manual refresh.
+  useEffect(() => {
+    if (!user) return;
+    const tick = () => { void refreshProfile(); };
+    const interval = window.setInterval(tick, 30000);
+    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
+  }, [user, refreshProfile]);
+
+  // Instructor logins only ever see the Studios pages.
+  const offStudioPath = !!instructor && !location.pathname.startsWith("/dashboard/studio");
+  useEffect(() => {
+    if (offStudioPath) void navigate({ to: "/dashboard/studio", replace: true });
+  }, [offStudioPath, navigate]);
+
+  // Gate: pending approval or deactivated
+  if (!loading && profile && (profile.approval_status !== "approved" || !profile.is_active) && !isAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="glass-strong rounded-2xl p-8 max-w-md text-center">
+          <div className="mx-auto h-12 w-12 rounded-full bg-warning/15 flex items-center justify-center mb-4">
+            <Shield className="h-6 w-6 text-warning" />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {profile.approval_status === "pending" ? "Awaiting approval" :
+             profile.approval_status === "rejected" ? "Access denied" : "Account deactivated"}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {profile.approval_status === "pending" && "Your account is pending admin approval. You'll get access as soon as it's reviewed."}
+            {profile.approval_status === "rejected" && "Your access request was rejected by the admin."}
+            {profile.approval_status === "approved" && !profile.is_active && "Your account has been deactivated. Please contact the admin."}
+          </p>
+          <Button onClick={handleSignOut} variant="outline" className="mt-6 rounded-xl">
+            <LogOut className="h-4 w-4 mr-2" /> Sign out
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const features = profile?.features ?? {};
+  const baseItems = [
+    { to: "/dashboard" as const, label: "Overview", icon: LayoutDashboard, exact: true, show: permissions.overview !== false },
+    { to: "/dashboard/bookings" as const, label: "Bookings", icon: Calendar, exact: false, show: features.bookings_enabled !== false && permissions.bookings !== false },
+    { to: "/dashboard/scan" as const, label: "Scan QR", icon: ScanLine, exact: false, show: features.qr_enabled !== false && permissions.scan !== false },
+    { to: "/dashboard/clients" as const, label: "Clients", icon: Users, exact: false, show: features.clients_enabled !== false && permissions.clients !== false },
+    { to: "/dashboard/services" as const, label: "Services", icon: Settings2, exact: false, show: features.services_enabled !== false && permissions.services !== false },
+    { to: "/dashboard/leads" as const, label: "Lead form", icon: Inbox, exact: false, show: profile?.lead_form_enabled === true && (!membership || membership.access === "full") },
+    { to: "/dashboard/settings" as const, label: "Settings", icon: Settings, exact: false, show: permissions.settings !== false },
+  ];
+  const studioItems = [
+    { to: "/dashboard/studio" as const, label: "Studio", icon: Dumbbell, exact: true, show: isStudio },
+    { to: "/dashboard/studio/classes" as const, label: "Classes", icon: CalendarDays, exact: false, show: isStudio },
+    { to: "/dashboard/studio/packages" as const, label: "Packages", icon: Ticket, exact: false, show: isStudio && !instructor },
+    { to: "/dashboard/studio/commissions" as const, label: "Commissions", icon: Percent, exact: false, show: isStudio },
+    { to: "/dashboard/studio/setup" as const, label: "Studio setup", icon: SlidersHorizontal, exact: false, show: isStudio && !instructor && permissions.settings !== false },
+  ];
+  const navItems = (instructor ? studioItems : [...baseItems.slice(0, 1), ...studioItems, ...baseItems.slice(1)]).filter((i) => i.show);
+
+
+
+  const currentLabel = navItems.find((i) => (i.exact ? location.pathname === i.to : location.pathname.startsWith(i.to)))?.label ?? "Dashboard";
+
+  const NavLinks = ({ onNav }: { onNav?: () => void }) => (
+    <nav className="space-y-1.5">
+      {navItems.map((item) => {
+        const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to);
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            onClick={onNav}
+            className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+              active ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/70"
+            }`}
+          >
+            <item.icon className="h-4 w-4" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="flex">
+        {/* Desktop Sidebar */}
+        <aside className="hidden md:flex flex-col w-60 xl:w-72 h-screen border-r border-sidebar-border bg-sidebar sticky top-0 shrink-0">
+          <div className="p-4 xl:p-6 pb-2 xl:pb-3 shrink-0">
+            <Link to="/" reloadDocument={inDemo} className="flex items-center px-2 py-2">
+              <span className="text-base leading-none tracking-[0.08em] font-black uppercase" style={{ fontFamily: '"Big Shoulders Display", "Anton", "Arial Narrow", sans-serif' }}>
+                SKEDJUAL
+              </span>
+            </Link>
+
+            <div className="mt-4 mb-2 rounded-xl border border-sidebar-border bg-sidebar-accent/55 p-3 flex items-center gap-3">
+              {profile?.logo_url ? (
+                <img src={profile.logo_url} alt={businessName} className="h-10 w-10 rounded-lg object-cover bg-secondary" />
+              ) : (
+                <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground font-semibold">
+                  {businessName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate">{businessName}</p>
+                <p className="text-[11px] text-muted-foreground truncate">{user?.email}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto px-3 xl:px-4 py-2">
+            <NavLinks />
+            {isAdmin && (
+              <Link to="/admin" className="mt-2 flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm bg-primary/10 text-primary hover:bg-primary/15 transition-colors">
+                <Shield className="h-4 w-4" /> Admin
+              </Link>
+            )}
+          </div>
+
+          <div className="shrink-0 border-t border-sidebar-border p-3 xl:p-4 flex items-center justify-between gap-2 bg-sidebar">
+            <Button variant="ghost" size="sm" className="justify-start flex-1" onClick={handleSignOut}>
+              <LogOut className="h-4 w-4 mr-2" /> {inDemo ? "Exit demo" : "Sign out"}
+            </Button>
+            <ThemeToggle />
+          </div>
+        </aside>
+
+
+
+        {/* Mobile top bar */}
+        <div className="md:hidden fixed top-0 left-0 right-0 z-40 glass-strong border-b border-border">
+          <div className="flex items-center justify-between px-3 py-2.5 gap-2">
+            <button onClick={() => setMobileOpen(true)} className="p-2 -ml-1 rounded-lg hover:bg-secondary/60">
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="flex items-center gap-2 min-w-0 flex-1 justify-center">
+              {profile?.logo_url ? (
+                <img src={profile.logo_url} alt={businessName} className="h-7 w-7 rounded-lg object-cover" />
+              ) : (
+                <div className="h-7 w-7 rounded-lg bg-gradient-primary flex items-center justify-center">
+                  <Calendar className="h-3.5 w-3.5 text-primary-foreground" strokeWidth={2.5} />
+                </div>
+              )}
+              <span className="font-semibold text-sm truncate">{currentLabel}</span>
+            </div>
+            <ThemeToggle />
+          </div>
+        </div>
+
+        {/* Mobile slide-over menu */}
+        {mobileOpen && (
+          <div className="md:hidden fixed inset-0 z-50">
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+            <aside className="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-background border-r border-border p-4 flex flex-col shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <Link to="/" reloadDocument={inDemo} onClick={() => setMobileOpen(false)} className="flex items-center">
+                  <span className="text-base leading-none tracking-[0.08em] font-black uppercase" style={{ fontFamily: '"Big Shoulders Display", "Anton", "Arial Narrow", sans-serif' }}>
+                    SKEDJUAL
+                  </span>
+                </Link>
+                <button onClick={() => setMobileOpen(false)} className="p-2 rounded-lg hover:bg-secondary/60">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="glass rounded-xl p-3 flex items-center gap-3 mb-3">
+                {profile?.logo_url ? (
+                  <img src={profile.logo_url} alt={businessName} className="h-10 w-10 rounded-lg object-cover" />
+                ) : (
+                  <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground font-semibold">
+                    {businessName.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold truncate">{businessName}</p>
+                  <p className="text-[11px] text-muted-foreground truncate">{user?.email}</p>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto">
+                <NavLinks onNav={() => setMobileOpen(false)} />
+                {isAdmin && (
+                  <Link to="/admin" onClick={() => setMobileOpen(false)} className="mt-2 flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm bg-primary/10 text-primary hover:bg-primary/15 transition-colors">
+                    <Shield className="h-4 w-4" /> Admin
+                  </Link>
+                )}
+              </div>
+
+
+              <Button variant="ghost" size="sm" className="justify-start" onClick={() => { setMobileOpen(false); handleSignOut(); }}>
+                <LogOut className="h-4 w-4 mr-2" /> {inDemo ? "Exit demo" : "Sign out"}
+              </Button>
+
+            </aside>
+          </div>
+        )}
+
+        <main className="min-w-0 flex-1 px-4 pb-8 pt-16 sm:px-6 md:px-7 md:py-8 xl:px-10 xl:py-10 2xl:px-12">
+          <div className="mx-auto w-full max-w-[1600px]">
+            {inDemo && <DemoBanner />}
+            <AdminReturnBanner email={user?.email} />
+            {offStudioPath ? null : <Outlet />}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function AdminReturnBanner({ email }: { email?: string }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => { setShow(hasAdminReturn()); }, []);
+  if (!show) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm">
+      <span className="flex items-center gap-2"><Shield className="h-4 w-4 text-primary" /> You're viewing <b>{email}</b> as admin.</span>
+      <Button size="sm" onClick={async () => {
+        const ok = await returnToAdmin();
+        window.location.href = ok ? "/admin/accounts" : "/login";
+      }}>Back to admin</Button>
+    </div>
+  );
+}
+
+function DemoBanner() {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm" data-testid="demo-banner">
+      <span className="flex items-center gap-2">
+        <Shield className="h-4 w-4 text-primary" />
+        <span><b>Live demo</b> — sample business and fictional clients. Nothing here is saved to a real account or sent to anyone.</span>
+      </span>
+      <span className="flex items-center gap-2">
+        <Button size="sm" variant="outline" onClick={() => { resetDemoDb(); window.location.reload(); }}>Reset sample data</Button>
+        <Button size="sm" asChild><Link to="/signup" reloadDocument>Get started</Link></Button>
+      </span>
+    </div>
+  );
+}

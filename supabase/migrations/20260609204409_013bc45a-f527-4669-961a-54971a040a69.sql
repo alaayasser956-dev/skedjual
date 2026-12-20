@@ -1,0 +1,2 @@
+CREATE POLICY "Deny anon update on bookings" ON public.bookings AS RESTRICTIVE FOR UPDATE TO anon USING (false) WITH CHECK (false);
+CREATE POLICY "Deny anon delete on bookings" ON public.bookings AS RESTRICTIVE FOR DELETE TO anon USING (false);

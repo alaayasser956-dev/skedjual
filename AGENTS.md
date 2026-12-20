@@ -1,0 +1,27 @@
+# Project Architecture Rules
+
+- Keep authenticated dashboard pages inside the shared wide responsive shell and use route-level grids for desktop density, because one narrow fixed column makes laptop views resemble mobile layouts.
+- Store team booking email preferences on team memberships and apply booking permissions and location scope in the shared server notification helper, because email must not disclose bookings outside a member's access.
+- Keep landing-page styling scoped to its own wrapper and publish dashboard captures with illustrative data only, because marketing changes must not alter dashboard themes or expose customer records.
+- Use separate sky, dashboard, and transparent foreground layers in the landing's scroll-linked sticky scene, with a static reduced-motion layout; bound dashboard travel by measured header clearance so the reveal preserves readable navigation at every viewport size.
+- Create access requests through normal server-side public signup and send fixed-recipient owner notifications only for newly created identities, because notification input must not become an arbitrary email relay or bypass approval.
+- Scroll the landing's reveal using its stable outer track rather than transformed children, and clear stale landing anchors on entry, because native anchor scrolling can corrupt the sticky scene and restore visitors below the top.
+- Share the scenic public header and scoped landing tokens between Home and Contact, because public navigation should retain its appearance without changing dashboard themes.
+- Fetch public booking categories through the business-scoped database function and restrict asset listing to the caller's upload folder, because booking labels and linked photos must remain available without exposing full category or file inventories.
+
+- Require approved active business ownership before server-only team administration, deny browser membership writes, protect account status in database triggers, and enforce approval in service policies/public reads, because dashboard-only gates and caller-created memberships are bypassable.
+- Authenticate reminder cron with a database-held service-only credential and check active paid entitlement before delivery, because public project keys and browser controls cannot authorize paid jobs.
+- Run the live demo on the real dashboard and booking screens through `src/lib/data-client.ts`, which swaps in the browser-only sample database in `src/lib/demo/`; wrap any new server action (email, logins) with `demoAware` and never add a demo path that writes to the real backend or sends messages, because visitors must see the identical dashboard without touching real records.
+
+- Public-facing email triggers must prove possession of the booking's secret confirmation token and a fresh booking; reschedule/cancel/reminder triggers use authenticated server functions with entitlement checks, because booking ids alone are guessable-by-leak and must not relay email.
+- Public booking RPCs (business, locations, slot counts) only serve approved, active businesses with bounded date ranges, and booking-table policies require active accounts, because deactivation must cut off data access at the database.
+- Escape untrusted text in exported CSVs (leading = + - @) and in HTML emails, because customer names are visitor-supplied.
+
+- Public booking looks are scoped CSS templates (`.booking-tpl[data-tpl]` in `src/styles.css`) chosen in Settings and read through the business-scoped `get_booking_template_for_business` function; "classic" must stay unchanged, because new looks must never alter existing businesses' pages unless the owner picks them.
+
+- Skedjual Studios is a per-business module (`profiles.business_module`, changeable only by platform admins via the profile trigger); gate Studio UI with `StudioGate` and enforce access in the database with `is_studio_staff` / `can_manage_studio_session`, because hidden navigation alone is bypassable.
+- Class enrolments are `bookings` rows with `class_session_id`; create, move and mark them only through the `studio_*` database functions (capacity lock, attendance, session ledger), because direct writes would allow overbooking and double session deductions.
+- Instructors are `employees` with a server-set `member_id` login, never team members, because team membership grants access to all of a business's bookings and clients.
+- The lead form is gated by admin-only `profiles.lead_form_enabled` (profile trigger); submissions are written only by `/api/public/leads` with the service role and emailed to recipients read from `lead_forms`, never from the request, because the form must not become an email relay or be self-enabled.
+
+- Reserve lead-form meetings and save their leads in one server-only database transaction with schedule checks and capacity locking, because retries must not create duplicate meetings or orphan leads.

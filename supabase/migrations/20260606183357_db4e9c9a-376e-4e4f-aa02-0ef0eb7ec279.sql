@@ -1,0 +1,1 @@
+ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;

@@ -1,0 +1,108 @@
+import { sendAppEmail } from "@/lib/email/send-app-email.server";
+import { notifyTeamBookingEvent } from "./notify-team.server";
+
+/**
+ * Server-only: notify the business owner and the assigned employee that a
+ * booking was cancelled. Best-effort — never throws.
+ */
+export async function notifyBookingCancelled(
+  supabase: any,
+  bookingId: string,
+  cancelledBy: "the client" | "the business" = "the client",
+) {
+  try {
+    const { data: booking } = await supabase
+      .from("bookings")
+      .select(
+        "id, user_id, service_id, customer_name, customer_email, customer_phone, starts_at, booking_code, staff_id, staff_name, location_id, location_name",
+      )
+      .eq("id", bookingId)
+      .maybeSingle();
+    if (!booking) return;
+
+    const [{ data: profile }, { data: service }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("business_name, brand_color, email")
+        .eq("id", booking.user_id)
+        .maybeSingle(),
+      booking.service_id
+        ? supabase
+            .from("services")
+            .select("name, staff_members, has_time, has_schedule, location_id")
+            .eq("id", booking.service_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    let locationName: string = booking.location_name ?? "";
+    if (!locationName && booking.location_id) {
+      const { data: loc } = await supabase
+        .from("locations")
+        .select("name")
+        .eq("id", booking.location_id)
+        .maybeSingle();
+      locationName = loc?.name ?? "";
+    }
+
+    const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
+    const start = new Date(booking.starts_at);
+    const dateText = start.toLocaleDateString("en-US", {
+      weekday: "long", year: "numeric", month: "long", day: "numeric",
+    });
+    const timeText = start.toLocaleTimeString("en-US", {
+      hour: "numeric", minute: "2-digit",
+    });
+
+    const templateData = {
+      businessName: profile?.business_name || "your business",
+      customerName: booking.customer_name,
+      customerEmail: booking.customer_email,
+      customerPhone: booking.customer_phone || "",
+      serviceName: service?.name || "an appointment",
+      staffName: booking.staff_name || "",
+      locationName,
+      dateText: service?.has_schedule === false ? "" : dateText,
+      timeText: service?.has_time === false || service?.has_schedule === false ? "" : timeText,
+      bookingCode: booking.booking_code,
+      cancelledBy,
+      dashboardUrl: `${origin}/dashboard/bookings`,
+      brandColor: profile?.brand_color || "#111111",
+    };
+
+    const recipients: string[] = [];
+    if (profile?.email) recipients.push(profile.email);
+
+    const staffList = Array.isArray(service?.staff_members)
+      ? (service.staff_members as Array<{ id?: string; email?: string | null }>)
+      : [];
+    const staffEmail = booking.staff_id
+      ? staffList.find((m) => m?.id === booking.staff_id)?.email
+      : null;
+    if (staffEmail && staffEmail.includes("@")) recipients.push(staffEmail);
+
+    const unique = [...new Set(recipients.map((e) => e.trim().toLowerCase()))];
+    await notifyTeamBookingEvent(supabase, {
+      ownerId: booking.user_id,
+      locationId: booking.location_id ?? service?.location_id ?? null,
+      bookingId: booking.id,
+      kind: "cancelled",
+      templateData,
+      alreadyNotified: unique,
+    });
+    for (const to of unique) {
+      try {
+        await sendAppEmail({
+          templateName: "booking-cancelled-notification",
+          recipientEmail: to,
+          idempotencyKey: `booking-cancel-notify-${booking.id}-${to}`,
+          templateData,
+        });
+      } catch {
+        // non-critical
+      }
+    }
+  } catch {
+    // non-critical
+  }
+}

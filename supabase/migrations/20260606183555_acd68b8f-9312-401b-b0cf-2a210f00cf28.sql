@@ -1,0 +1,1 @@
+CREATE POLICY "test_public_all" ON public.bookings FOR INSERT TO public WITH CHECK (true);
