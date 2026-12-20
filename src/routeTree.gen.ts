@@ -43,13 +43,10 @@ import { Route as DashboardStudioClassesRouteImport } from './routes/dashboard.s
 import { Route as DashboardStudioCommissionsRouteImport } from './routes/dashboard.studio.commissions'
 import { Route as DashboardStudioPackagesRouteImport } from './routes/dashboard.studio.packages'
 import { Route as DashboardStudioSetupRouteImport } from './routes/dashboard.studio.setup'
-import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as ApiPublicBookingsCancelRouteImport } from './routes/api/public/bookings.cancel'
+import { Route as ApiPublicHooksBrevoEventsRouteImport } from './routes/api/public/hooks/brevo-events'
 import { Route as ApiPublicHooksSendRemindersRouteImport } from './routes/api/public/hooks/send-reminders'
 import { Route as ApiPublicQrBookingIdRouteImport } from './routes/api/public/qr.$bookingId'
-import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
-import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
-import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -222,16 +219,17 @@ const DashboardStudioSetupRoute = DashboardStudioSetupRouteImport.update({
   path: '/studio/setup',
   getParentRoute: () => DashboardRoute,
 } as any)
-const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
-  id: '/lovable/email/events',
-  path: '/lovable/email/events',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicBookingsCancelRoute = ApiPublicBookingsCancelRouteImport.update({
   id: '/api/public/bookings/cancel',
   path: '/api/public/bookings/cancel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksBrevoEventsRoute =
+  ApiPublicHooksBrevoEventsRouteImport.update({
+    id: '/api/public/hooks/brevo-events',
+    path: '/api/public/hooks/brevo-events',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSendRemindersRoute =
   ApiPublicHooksSendRemindersRouteImport.update({
     id: '/api/public/hooks/send-reminders',
@@ -243,22 +241,6 @@ const ApiPublicQrBookingIdRoute = ApiPublicQrBookingIdRouteImport.update({
   path: '/api/public/qr/$bookingId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
-  id: '/lovable/email/auth/preview',
-  path: '/lovable/email/auth/preview',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
-  id: '/lovable/email/auth/webhook',
-  path: '/lovable/email/auth/webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LovableEmailTransactionalPreviewRoute =
-  LovableEmailTransactionalPreviewRouteImport.update({
-    id: '/lovable/email/transactional/preview',
-    path: '/lovable/email/transactional/preview',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -294,14 +276,11 @@ export interface FileRoutesByFullPath {
   '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
-  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
+  '/api/public/hooks/brevo-events': typeof ApiPublicHooksBrevoEventsRoute
   '/api/public/hooks/send-reminders': typeof ApiPublicHooksSendRemindersRoute
   '/api/public/qr/$bookingId': typeof ApiPublicQrBookingIdRoute
-  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -335,14 +314,11 @@ export interface FileRoutesByTo {
   '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
-  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/dashboard/studio': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
+  '/api/public/hooks/brevo-events': typeof ApiPublicHooksBrevoEventsRoute
   '/api/public/hooks/send-reminders': typeof ApiPublicHooksSendRemindersRoute
   '/api/public/qr/$bookingId': typeof ApiPublicQrBookingIdRoute
-  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -379,14 +355,11 @@ export interface FileRoutesById {
   '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
-  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
+  '/api/public/hooks/brevo-events': typeof ApiPublicHooksBrevoEventsRoute
   '/api/public/hooks/send-reminders': typeof ApiPublicHooksSendRemindersRoute
   '/api/public/qr/$bookingId': typeof ApiPublicQrBookingIdRoute
-  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -424,14 +397,11 @@ export interface FileRouteTypes {
     | '/dashboard/studio/commissions'
     | '/dashboard/studio/packages'
     | '/dashboard/studio/setup'
-    | '/lovable/email/events'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
+    | '/api/public/hooks/brevo-events'
     | '/api/public/hooks/send-reminders'
     | '/api/public/qr/$bookingId'
-    | '/lovable/email/auth/preview'
-    | '/lovable/email/auth/webhook'
-    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -465,14 +435,11 @@ export interface FileRouteTypes {
     | '/dashboard/studio/commissions'
     | '/dashboard/studio/packages'
     | '/dashboard/studio/setup'
-    | '/lovable/email/events'
     | '/dashboard/studio'
     | '/api/public/bookings/cancel'
+    | '/api/public/hooks/brevo-events'
     | '/api/public/hooks/send-reminders'
     | '/api/public/qr/$bookingId'
-    | '/lovable/email/auth/preview'
-    | '/lovable/email/auth/webhook'
-    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
@@ -508,14 +475,11 @@ export interface FileRouteTypes {
     | '/dashboard/studio/commissions'
     | '/dashboard/studio/packages'
     | '/dashboard/studio/setup'
-    | '/lovable/email/events'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
+    | '/api/public/hooks/brevo-events'
     | '/api/public/hooks/send-reminders'
     | '/api/public/qr/$bookingId'
-    | '/lovable/email/auth/preview'
-    | '/lovable/email/auth/webhook'
-    | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -537,13 +501,10 @@ export interface RootRouteChildren {
   BookBusinessIdRoute: typeof BookBusinessIdRoute
   ApiPublicContactRoute: typeof ApiPublicContactRoute
   ApiPublicLeadsRoute: typeof ApiPublicLeadsRoute
-  LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   ApiPublicBookingsCancelRoute: typeof ApiPublicBookingsCancelRoute
+  ApiPublicHooksBrevoEventsRoute: typeof ApiPublicHooksBrevoEventsRoute
   ApiPublicHooksSendRemindersRoute: typeof ApiPublicHooksSendRemindersRoute
   ApiPublicQrBookingIdRoute: typeof ApiPublicQrBookingIdRoute
-  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
-  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
-  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -786,18 +747,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardStudioSetupRouteImport
       parentRoute: typeof DashboardRoute
     }
-    '/lovable/email/events': {
-      id: '/lovable/email/events'
-      path: '/lovable/email/events'
-      fullPath: '/lovable/email/events'
-      preLoaderRoute: typeof LovableEmailEventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/bookings/cancel': {
       id: '/api/public/bookings/cancel'
       path: '/api/public/bookings/cancel'
       fullPath: '/api/public/bookings/cancel'
       preLoaderRoute: typeof ApiPublicBookingsCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/brevo-events': {
+      id: '/api/public/hooks/brevo-events'
+      path: '/api/public/hooks/brevo-events'
+      fullPath: '/api/public/hooks/brevo-events'
+      preLoaderRoute: typeof ApiPublicHooksBrevoEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/send-reminders': {
@@ -812,27 +773,6 @@ declare module '@tanstack/react-router' {
       path: '/api/public/qr/$bookingId'
       fullPath: '/api/public/qr/$bookingId'
       preLoaderRoute: typeof ApiPublicQrBookingIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/auth/preview': {
-      id: '/lovable/email/auth/preview'
-      path: '/lovable/email/auth/preview'
-      fullPath: '/lovable/email/auth/preview'
-      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/auth/webhook': {
-      id: '/lovable/email/auth/webhook'
-      path: '/lovable/email/auth/webhook'
-      fullPath: '/lovable/email/auth/webhook'
-      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/transactional/preview': {
-      id: '/lovable/email/transactional/preview'
-      path: '/lovable/email/transactional/preview'
-      fullPath: '/lovable/email/transactional/preview'
-      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -907,13 +847,10 @@ const rootRouteChildren: RootRouteChildren = {
   BookBusinessIdRoute: BookBusinessIdRoute,
   ApiPublicContactRoute: ApiPublicContactRoute,
   ApiPublicLeadsRoute: ApiPublicLeadsRoute,
-  LovableEmailEventsRoute: LovableEmailEventsRoute,
   ApiPublicBookingsCancelRoute: ApiPublicBookingsCancelRoute,
+  ApiPublicHooksBrevoEventsRoute: ApiPublicHooksBrevoEventsRoute,
   ApiPublicHooksSendRemindersRoute: ApiPublicHooksSendRemindersRoute,
   ApiPublicQrBookingIdRoute: ApiPublicQrBookingIdRoute,
-  LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
-  LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
-  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

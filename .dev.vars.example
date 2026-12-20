@@ -1,0 +1,4 @@
+# Secrets: set these with `npx wrangler secret put <NAME>` (never commit real values)
+SUPABASE_SERVICE_ROLE_KEY=""
+BREVO_API_KEY=""
+BREVO_WEBHOOK_SECRET=""

@@ -1,17 +1,14 @@
 import * as React from 'react'
 import { render } from '@react-email/render'
-import { EmailAPIError, sendLovableEmail } from '@lovable.dev/email-js'
+import { createClient } from '@supabase/supabase-js'
+import { sendBrevoEmail } from '@/lib/email/brevo.server'
 import { TEMPLATES } from './registry'
 
-// Server-only: reads LOVABLE_API_KEY. Never import from client components.
+// Server-only: reads BREVO_API_KEY and SUPABASE_SERVICE_ROLE_KEY. Never import from client components.
 
 // Configuration baked in at scaffold time
 const SITE_NAME = "SKEDJUAL"
-// SENDER_DOMAIN is the verified sender subdomain FQDN (e.g., "notify.example.com").
-// It MUST match the subdomain delegated to Lovable's nameservers. NEVER use the root domain.
-const SENDER_DOMAIN = "notify.skedjual.com"
-// FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
-// Can be the root domain when display_from_root is enabled — this is cosmetic only.
+// FROM_DOMAIN must be verified as a sender domain in Brevo (SPF + DKIM).
 const FROM_DOMAIN = "skedjual.com"
 
 export type SendTemplateEmailResult =
@@ -25,23 +22,34 @@ export interface SendTemplateEmailOptions {
   replyTo?: string
 }
 
+/** True when the address bounced, complained or unsubscribed (see the Brevo events hook). */
+async function isSuppressed(email: string): Promise<boolean> {
+  const url = process.env['SUPABASE_URL']
+  const key = process.env['SUPABASE_SERVICE_ROLE_KEY']
+  if (!url || !key) return false
+  const supabase = createClient(url, key, { auth: { persistSession: false } })
+  const { data, error } = await supabase
+    .from('suppressed_emails')
+    .select('id')
+    .eq('email', email.toLowerCase())
+    .maybeSingle()
+  if (error) {
+    console.error('Suppression lookup failed', { code: error.code })
+    return false
+  }
+  return Boolean(data)
+}
+
 /**
- * Renders a registered template and sends it through Lovable's managed email
- * API. Suppression, retries, and rate limits are enforced by Lovable
- * server-side. A suppressed recipient is an expected outcome
- * ({ sent: false }); any other failure throws — EmailAPIError exposes
- * .code and .status for branching.
+ * Renders a registered template and sends it through Brevo. A suppressed
+ * recipient is an expected outcome ({ sent: false }); any other failure
+ * throws a BrevoError.
  */
 export async function sendTemplateEmail(
   templateName: string,
   to: string,
   options: SendTemplateEmailOptions = {}
 ): Promise<SendTemplateEmailResult> {
-  const apiKey = process.env['LOVABLE_API_KEY']
-  if (!apiKey) {
-    throw new Error('LOVABLE_API_KEY is not configured')
-  }
-
   const template = TEMPLATES[templateName]
   if (!template) {
     throw new Error(
@@ -65,28 +73,19 @@ export async function sendTemplateEmail(
       ? template.subject(templateData)
       : template.subject
 
-  try {
-    await sendLovableEmail(
-      {
-        to: recipient,
-        from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
-        sender_domain: SENDER_DOMAIN,
-        subject,
-        html,
-        text,
-        purpose: 'transactional',
-        label: templateName,
-        idempotency_key: options.idempotencyKey || crypto.randomUUID(),
-        reply_to: options.replyTo,
-      },
-      { apiKey, sendUrl: process.env['LOVABLE_SEND_URL'] }
-    )
-  } catch (error) {
-    if (error instanceof EmailAPIError && error.code === 'recipient_suppressed') {
-      return { sent: false, reason: 'recipient_suppressed' }
-    }
-    throw error
+  if (await isSuppressed(recipient)) {
+    return { sent: false, reason: 'recipient_suppressed' }
   }
+
+  await sendBrevoEmail({
+    sender: { name: SITE_NAME, email: `noreply@${FROM_DOMAIN}` },
+    to: [{ email: recipient }],
+    subject,
+    htmlContent: html,
+    textContent: text,
+    replyTo: options.replyTo ? { email: options.replyTo } : undefined,
+    tags: [templateName],
+  })
 
   return { sent: true }
 }

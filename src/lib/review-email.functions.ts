@@ -1,11 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { sendBrevoEmail, BrevoError } from "@/lib/email/brevo.server";
 
 const escapeHtml = (v: string) =>
   v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/brevo";
 
 const InputSchema = z.object({
   bookingId: z.string().uuid(),
@@ -41,9 +40,7 @@ export const sendReviewRequest = createServerFn({ method: "POST" })
         : null);
     if (!reviewUrl) return { sent: false, reason: "no_review_url" };
 
-    const LOVABLE_API_KEY = process.env.LOVABLE_API_KEY;
-    const BREVO_API_KEY = process.env.BREVO_API_KEY;
-    if (!LOVABLE_API_KEY || !BREVO_API_KEY) return { sent: false, reason: "no_keys" };
+    if (!process.env.BREVO_API_KEY) return { sent: false, reason: "no_keys" };
 
     const biz = profile.business_name || "We";
     const brand = profile.brand_color || "#6366f1";
@@ -57,25 +54,23 @@ export const sendReviewRequest = createServerFn({ method: "POST" })
 <p style="color:#888;font-size:12px;line-height:1.5;margin:16px 0 0;">Thank you!<br/>${escapeHtml(biz)}</p>
 </div></body></html>`;
 
-    const senderEmail = profile.email || "no-reply@skedjual.com";
-    const res = await fetch(`${GATEWAY_URL}/smtp/email`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": BREVO_API_KEY,
-      },
-      body: JSON.stringify({
-        sender: { name: biz, email: senderEmail },
+    // Brevo only sends from verified domains, so mail goes out from skedjual.com
+    // under the business's name, and replies go to the business.
+    try {
+      await sendBrevoEmail({
+        sender: { name: biz, email: "noreply@skedjual.com" },
         to: [{ email: booking.customer_email, name: booking.customer_name }],
+        replyTo: profile.email ? { email: profile.email, name: biz } : undefined,
         subject,
         htmlContent: html,
         textContent: text,
-      }),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      return { sent: false, reason: `brevo_${res.status}`, detail: body.slice(0, 200) };
+        tags: ["review-request"],
+      });
+    } catch (err) {
+      if (err instanceof BrevoError) {
+        return { sent: false, reason: `brevo_${err.status}`, detail: err.body.slice(0, 200) };
+      }
+      throw err;
     }
 
     await supabase

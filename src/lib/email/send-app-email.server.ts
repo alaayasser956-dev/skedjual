@@ -46,9 +46,8 @@ async function writeLog(
 }
 
 /**
- * Server-only: render a registered template and send it through Lovable's
- * managed email delivery. Suppression, retries, and unsubscribe handling are
- * enforced by Lovable.
+ * Server-only: render a registered template and send it through Brevo.
+ * Addresses in `suppressed_emails` (filled by the Brevo events hook) are skipped.
  */
 export async function sendAppEmail(params: SendAppEmailParams) {
   const recipient = params.recipientEmail?.trim().toLowerCase();
