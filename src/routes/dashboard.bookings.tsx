@@ -178,7 +178,15 @@ function BookingsPage() {
     try {
       const res = await sendReminderFn({ data: { bookingId: b.id } });
       if (!res?.sent) {
-        toast.error(`Could not send reminder${res?.reason ? `: ${res.reason}` : ""}`);
+        const why: Record<string, string> = {
+          suppressed: `Emails to ${b.customer_email} bounced before, so this address is blocked. Check it for typos and update the booking's email.`,
+          invalid_email: `${b.customer_email} is not a valid email address.`,
+          cancelled: "This booking is cancelled.",
+          upgrade_required: "Manual reminders are a Pro feature.",
+          forbidden: "Only the business owner can send reminders for this booking.",
+          not_found: "This booking has no customer email.",
+        };
+        toast.error(why[res?.reason ?? ""] ?? `Could not send reminder${res?.reason ? `: ${res.reason}` : ""}`);
         return;
       }
       toast.success(`Reminder sent to ${b.customer_email}`);

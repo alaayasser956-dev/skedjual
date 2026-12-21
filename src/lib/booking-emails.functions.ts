@@ -130,7 +130,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
         .eq("id", booking.id);
     }
 
-    return { sent: result.success, reason: result.success ? undefined : "send_failed" };
+    return { sent: result.success, reason: result.success ? undefined : (result.reason ?? "send_failed") };
   });
 
 
