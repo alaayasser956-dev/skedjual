@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
-import { Pencil, Plus, Trash2, ChevronDown, ChevronRight, MapPin, ExternalLink, Check, Users, GripVertical } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Copy, MoreHorizontal, Pencil, Plus, Trash2, ChevronDown, ChevronRight, MapPin, ExternalLink, Check, Users, GripVertical } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -10,57 +10,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { formatMoney, currencySymbol } from "@/lib/currency";
-import { DAY_LABELS, DEFAULT_WORKING_HOURS, type WorkingHours } from "@/lib/availability";
+import { formatMoney } from "@/lib/currency";
+import { DEFAULT_TIMEZONE } from "@/lib/availability";
+import type { BusinessLocation, Service, ServiceCategory, StaffMember } from "@/lib/services";
+import { ServiceForm, type ServiceFormTarget } from "@/components/ServiceForm";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { fetchEmployees, toStaffSnapshot, type Employee } from "@/lib/employees";
 
 export const Route = createFileRoute("/dashboard/services")({
   component: ServicesPage,
 });
-
-interface StaffMember {
-  id: string;
-  name: string;
-  email?: string | null;
-  image_url?: string | null;
-  has_own_schedule?: boolean;
-  working_hours?: WorkingHours | null;
-  is_active?: boolean;
-}
-
-interface BusinessLocation {
-  id: string;
-  name: string;
-  address: string | null;
-  maps_url: string | null;
-}
-
-interface ServiceCategory {
-  id: string;
-  name: string;
-  description: string | null;
-  location_ids: string[];
-  sort_order: number;
-  location_sort?: Record<string, number> | null;
-}
-
-interface Service {
-  id: string;
-  name: string;
-  description: string | null;
-  duration_minutes: number;
-  has_duration: boolean;
-  has_schedule?: boolean;
-  has_time?: boolean;
-  price_cents: number;
-  is_active: boolean;
-  slot_interval_minutes: number | null;
-  slot_capacity: number | null;
-  staff_members?: StaffMember[] | null;
-  location_id: string | null;
-  category_id: string | null;
-  working_hours: WorkingHours;
-}
 
 function ServicesPage() {
   const { user, profile, businessId } = useAuth();
@@ -72,23 +31,8 @@ function ServicesPage() {
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Service dialog
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Service | null>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [duration, setDuration] = useState<string>("30");
-  const [hasDuration, setHasDuration] = useState(true);
-  const [hasSchedule, setHasSchedule] = useState(true);
-  const [hasTime, setHasTime] = useState(true);
-  const [price, setPrice] = useState<string>("0");
-  const [slotInterval, setSlotInterval] = useState<string>("30");
-  const [slotCapacity, setSlotCapacity] = useState<string>("1");
-  const [locationId, setLocationId] = useState<string>("");
-  const [copyLocIds, setCopyLocIds] = useState<string[]>([]);
-  const [categoryId, setCategoryId] = useState<string>("");
-  const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [serviceHours, setServiceHours] = useState<WorkingHours>(DEFAULT_WORKING_HOURS);
+  // Service form: null when closed
+  const [form, setForm] = useState<ServiceFormTarget | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [openCats, setOpenCats] = useState<Record<string, boolean>>({});
   const toggleCat = (key: string) => setOpenCats((o) => ({ ...o, [key]: !o[key] }));
@@ -323,92 +267,14 @@ function ServicesPage() {
 
   /* ---------------- services ---------------- */
 
-  const openNew = (presetLocationId?: string, presetCategoryId?: string) => {
-    setEditing(null);
-    setName(""); setDescription(""); setDuration("30"); setHasDuration(true); setHasSchedule(true); setHasTime(true); setPrice("0");
-    setSlotInterval("30"); setSlotCapacity("1");
-    setLocationId(presetLocationId ?? locations[0]?.id ?? "");
-    setCopyLocIds([]);
-    setCategoryId(presetCategoryId ?? "");
-    setStaff([]);
-    setServiceHours(structuredClone(DEFAULT_WORKING_HOURS));
-    setOpen(true);
-  };
+  const openNew = (locationId?: string, categoryId?: string) => setForm({ mode: "new", locationId, categoryId });
+  const openEdit = (service: Service) => setForm({ mode: "edit", service });
+  const openCopy = (service: Service) => setForm({ mode: "copy", service });
 
-  const openEdit = (s: Service) => {
-    setEditing(s);
-    setName(s.name);
-    setDescription(s.description ?? "");
-    setDuration(String(s.duration_minutes));
-    setHasDuration(s.has_duration !== false);
-    setHasSchedule(s.has_schedule !== false);
-    setHasTime(s.has_time !== false);
-    setPrice(String(s.price_cents / 100));
-    setSlotInterval(String(s.slot_interval_minutes ?? 30));
-    setSlotCapacity((s.slot_capacity ?? 1) >= 1000000 ? "unlimited" : String(s.slot_capacity ?? 1));
-    setLocationId(s.location_id ?? "");
-    setCopyLocIds([]);
-    setCategoryId(s.category_id ?? "");
-    setStaff(
-      ((s.staff_members ?? []) as StaffMember[])
-        .map((m) => employees.find((e) => e.id === m.id))
-        .filter((e): e is Employee => !!e)
-        .map(toStaffSnapshot),
-    );
-    setServiceHours(s.working_hours ?? structuredClone(DEFAULT_WORKING_HOURS));
-    setOpen(true);
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    const payload = {
-      user_id: bizId,
-      name,
-      description: description || null,
-      duration_minutes: hasDuration
-        ? Math.max(5, Math.min(480, parseInt(duration) || 30))
-        : Math.max(5, Math.min(480, parseInt(slotInterval) || 30)),
-      has_duration: hasDuration,
-      has_schedule: hasSchedule,
-      has_time: hasTime,
-      price_cents: Math.round((parseFloat(price) || 0) * 100),
-      slot_interval_minutes: Math.max(5, Math.min(480, parseInt(slotInterval) || 30)),
-      slot_capacity: slotCapacity === "unlimited" ? 1000000 : Math.max(1, Math.min(100, parseInt(slotCapacity) || 1)),
-      staff_members: JSON.parse(JSON.stringify(staff)),
-      working_hours: JSON.parse(JSON.stringify(serviceHours)),
-      location_id: locationId || null,
-      category_id: categoryId || null,
-    };
-
-    if (editing) {
-      const { error } = await supabase.from("services").update(payload).eq("id", editing.id);
-      if (error) return toast.error(error.message);
-      toast.success("Service updated");
-    } else {
-      const { error } = await supabase.from("services").insert(payload);
-      if (error) return toast.error(error.message);
-      toast.success("Service added");
-    }
-
-    // Copy the service to any extra locations ticked in the form. Each copy is
-    // independent: later edits to one location's copy don't affect the others.
-    const extraLocIds = copyLocIds.filter((id) => id && id !== (locationId || ""));
-    if (extraLocIds.length > 0) {
-      const copies = extraLocIds.map((locId) => {
-        // Keep the category only when it is available at the other location.
-        const cat = categories.find((c) => c.id === categoryId);
-        const catOk = cat && ((cat.location_ids?.length ?? 0) === 0 || cat.location_ids.includes(locId));
-        return { ...payload, location_id: locId, category_id: catOk ? categoryId || null : null };
-      });
-      const { error } = await supabase.from("services").insert(copies);
-      if (error) {
-        toast.error(`Saved, but copying to other locations failed: ${error.message}`);
-      } else {
-        toast.success(`Also added to ${extraLocIds.length} other location${extraLocIds.length === 1 ? "" : "s"}`);
-      }
-    }
-    setOpen(false);
+  const onServiceSaved = (saved: { locationId: string | null; categoryId: string | null }[]) => {
+    setForm(null);
+    // Unfold where the service landed, so it is visible straight away.
+    setOpenCats((o) => ({ ...o, ...Object.fromEntries(saved.map((s) => [`${s.locationId}:${s.categoryId ?? "other"}`, true])) }));
     load();
   };
 
@@ -427,13 +293,6 @@ function ServicesPage() {
   };
 
 
-  const updateServiceDay = (dayKey: string, patch: Partial<WorkingHours[string]>) => {
-    setServiceHours((hours) => ({
-      ...hours,
-      [dayKey]: { ...(hours[dayKey] ?? DEFAULT_WORKING_HOURS[dayKey]), ...patch },
-    }));
-  };
-
   /* ---------------- render ---------------- */
 
   const serviceCard = (s: Service) => (
@@ -444,8 +303,11 @@ function ServicesPage() {
           {s.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{s.description}</p>}
         </div>
         <div className="flex gap-1 shrink-0">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(s)} className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => remove(s.id)} className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(s)} aria-label={`Edit ${s.name}`} className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
+          <ActionsMenu label={`More actions for ${s.name}`}>
+            <DropdownMenuItem onSelect={() => openCopy(s)}><Copy className="mr-2 h-4 w-4" /> Duplicate</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void remove(s.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+          </ActionsMenu>
         </div>
       </div>
       {(s.staff_members?.length ?? 0) > 0 && (
@@ -484,7 +346,7 @@ function ServicesPage() {
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-4 mb-7 md:mb-10">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Locations & services</h1>
-          <p className="text-sm text-muted-foreground mt-1">Add a location, then the services and employees available there.</p>
+          <p className="text-sm text-muted-foreground mt-1">What clients can book, and where.</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           {(multiLocation || locations.length === 0) && (
@@ -503,8 +365,11 @@ function ServicesPage() {
       ) : locations.length === 0 && services.length === 0 ? (
         <div className="glass rounded-2xl p-12 text-center">
           <p className="font-medium">Nothing set up yet</p>
-          <p className="text-sm text-muted-foreground mt-1">Start with a location, then add the services offered there.</p>
-          <Button onClick={openNewLocation} className="mt-4 rounded-xl"><MapPin className="h-4 w-4 mr-1" /> Add location</Button>
+          <p className="text-sm text-muted-foreground mt-1">Add your first service. If you have a branch address, add it as a location.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button onClick={() => openNew()} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add service</Button>
+            <Button variant="outline" onClick={openNewLocation} className="rounded-xl"><MapPin className="h-4 w-4 mr-1" /> Add location</Button>
+          </div>
         </div>
       ) : (
         <div className="space-y-6">
@@ -525,14 +390,14 @@ function ServicesPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-1 lg:justify-end">
-                    <Button variant="outline" size="sm" onClick={() => openNewCategory(l.id)} className="rounded-lg">
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Category
-                    </Button>
                     <Button variant="outline" size="sm" onClick={() => openNew(l.id)} className="rounded-lg">
                       <Plus className="h-3.5 w-3.5 mr-1" /> Service
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => openEditLocation(l)} className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
-                    <Button variant="ghost" size="icon" onClick={() => removeLocation(l)} className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                    <ActionsMenu label={`More actions for ${l.name}`}>
+                      <DropdownMenuItem onSelect={() => openNewCategory(l.id)}><Plus className="mr-2 h-4 w-4" /> Add category</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => openEditLocation(l)}><Pencil className="mr-2 h-4 w-4" /> Edit location</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void removeLocation(l)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete location</DropdownMenuItem>
+                    </ActionsMenu>
                   </div>
                 </div>
                 <div className="mt-4 space-y-2">
@@ -561,14 +426,14 @@ function ServicesPage() {
                             <span className="text-xs text-muted-foreground rounded-full bg-secondary px-2 py-0.5">{catItems.length}</span>
                           </button>
                           <div className="flex gap-1 shrink-0">
-                            <Button variant="ghost" size="sm" onClick={() => openNew(l.id, c.id)} className="rounded-lg h-7 px-2 text-xs">
+                            <Button variant="ghost" size="sm" onClick={() => openNew(l.id, c.id)} aria-label={`Add a service to ${c.name}`} className="rounded-lg h-8 px-2 text-xs">
                               <Plus className="h-3 w-3 mr-1" /> Service
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => openCategoryTeam(c)} className="rounded-lg h-7 px-2 text-xs" title="Assign employees to every service in this category">
-                              <Users className="h-3 w-3 mr-1" /> Employees
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => openEditCategory(c)} className="h-7 w-7"><Pencil className="h-3.5 w-3.5" /></Button>
-                            <Button variant="ghost" size="icon" onClick={() => removeCategory(c, l.id)} className="h-7 w-7 text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                            <ActionsMenu label={`More actions for ${c.name}`}>
+                              <DropdownMenuItem onSelect={() => openCategoryTeam(c)}><Users className="mr-2 h-4 w-4" /> Assign employees</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => openEditCategory(c)}><Pencil className="mr-2 h-4 w-4" /> Edit category</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => void removeCategory(c, l.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete category</DropdownMenuItem>
+                            </ActionsMenu>
                           </div>
                         </div>
                         {isOpen && (
@@ -729,194 +594,34 @@ function ServicesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Service dialog */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="glass-strong max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editing ? "Edit service" : "New service"}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={submit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="loc">Location</Label>
-              <select
-                id="loc"
-                value={locationId}
-                onChange={(e) => { setLocationId(e.target.value); setCategoryId(""); }}
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="">No specific location</option>
-                {locations.map((l) => (
-                  <option key={l.id} value={l.id}>{l.name}</option>
-                ))}
-              </select>
-            </div>
-            {multiLocation && locations.filter((l) => l.id !== locationId).length > 0 && (
-              <div className="space-y-2">
-                <Label>{editing ? "Copy to other locations" : "Also add to other locations"}</Label>
-                <p className="text-[11px] text-muted-foreground">
-                  Each location gets its own copy — editing it later in one location won't change the others.
-                </p>
-                <div className="grid gap-2">
-                  {locations.filter((l) => l.id !== locationId).map((l) => (
-                    <label key={l.id} className="flex items-center gap-2 text-sm">
-                      <Switch
-                        checked={copyLocIds.includes(l.id)}
-                        onCheckedChange={(v) => setCopyLocIds((ids) => (v ? [...ids, l.id] : ids.filter((x) => x !== l.id)))}
-                      />
-                      <span>{l.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="cat">Category</Label>
-              <select
-                id="cat"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="">No category</option>
-                {categoriesForLocation(locationId || null).map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="60-minute consultation" className="rounded-xl" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="desc">Description</Label>
-              <Textarea id="desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional details for your customers" className="rounded-xl" rows={3} />
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-border p-3">
-              <div>
-                <p className="text-sm font-medium">This service has a duration</p>
-                <p className="text-[11px] text-muted-foreground">Turn off to hide the duration. Each booking takes one time slot.</p>
-              </div>
-              <Switch checked={hasDuration} onCheckedChange={setHasDuration} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {hasDuration && (
-              <div className="space-y-2">
-                <Label htmlFor="dur">Duration (min)</Label>
-                <Input id="dur" type="number" min={5} max={480} required value={duration} onChange={(e) => setDuration(e.target.value)} className="rounded-xl" />
-              </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="price">Price ({currencySymbol(currency)})</Label>
-                <Input id="price" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className="rounded-xl" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="scap">Bookings per slot</Label>
-                <div className="flex items-center gap-2">
-                  {slotCapacity === "unlimited" ? (
-                    <div className="flex h-10 flex-1 items-center rounded-xl border border-border px-3 text-sm text-muted-foreground">Unlimited</div>
-                  ) : (
-                    <Input id="scap" type="number" min={1} max={100} required value={slotCapacity} onChange={(e) => setSlotCapacity(e.target.value)} className="rounded-xl flex-1" />
-                  )}
-                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap">
-                    <Switch checked={slotCapacity === "unlimited"} onCheckedChange={(v) => setSlotCapacity(v ? "unlimited" : "1")} />
-                    Unlimited
-                  </label>
-                </div>
-                <p className="text-[11px] text-muted-foreground">Customers allowed at the same time.</p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-border p-3">
-              <div>
-                <p className="text-sm font-medium">Customers pick a date</p>
-                <p className="text-[11px] text-muted-foreground">Turn off to let customers book straight away without choosing a date.</p>
-              </div>
-              <Switch checked={hasSchedule} onCheckedChange={setHasSchedule} />
-            </div>
-            {hasSchedule && (
-            <div className="flex items-center justify-between rounded-xl border border-border p-3">
-              <div>
-                <p className="text-sm font-medium">Customers also pick a time</p>
-                <p className="text-[11px] text-muted-foreground">Turn off to let customers pick a date only. "Bookings per slot" becomes bookings per day.</p>
-              </div>
-              <Switch checked={hasTime} onCheckedChange={setHasTime} />
-            </div>
-            )}
-            {hasSchedule && hasTime && (
-            <div className="space-y-2">
-              <Label htmlFor="sint">Slot interval (min)</Label>
-              <Input id="sint" type="number" min={5} max={480} required value={slotInterval} onChange={(e) => setSlotInterval(e.target.value)} className="rounded-xl" />
-              <p className="text-[11px] text-muted-foreground">How often a new time slot starts.</p>
-            </div>
-            )}
-            {hasSchedule && (
-            <div className="space-y-3 pt-2 border-t border-border">
-              <div>
-                <Label>Service schedule</Label>
-                <p className="text-[11px] text-muted-foreground">The exact days and times customers can book this service.</p>
-              </div>
-              <div className="space-y-1.5">
-                {DAY_LABELS.map(({ key, label }) => {
-                  const d = serviceHours[key] ?? DEFAULT_WORKING_HOURS[key];
-                  return (
-                    <div key={key} className="flex items-center gap-2 text-sm">
-                      <Switch checked={d.enabled} onCheckedChange={(v) => updateServiceDay(key, { enabled: v })} />
-                      <span className="w-20 text-muted-foreground">{label}</span>
-                      {hasTime && <Input type="time" value={d.open} disabled={!d.enabled} onChange={(e) => updateServiceDay(key, { open: e.target.value })} className="rounded-lg h-8 text-xs flex-1" />}
-                      {hasTime && <Input type="time" value={d.close} disabled={!d.enabled} onChange={(e) => updateServiceDay(key, { close: e.target.value })} className="rounded-lg h-8 text-xs flex-1" />}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            )}
-
-            <div className="space-y-3 pt-2 border-t border-border">
-              <div>
-                <Label>Service providers</Label>
-                <p className="text-[11px] text-muted-foreground">Pick who delivers this service. Add or edit employees in Settings → Employees.</p>
-              </div>
-              {employees.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No employees yet — add them in Settings. Without providers, the service schedule is used.</p>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {employees.filter((emp) => emp.is_active || staff.some((m) => m.id === emp.id)).map((emp) => {
-                    const checked = staff.some((m) => m.id === emp.id);
-                    return (
-                      <button
-                        type="button"
-                        key={emp.id}
-                        disabled={!emp.is_active && !checked}
-                        onClick={() =>
-                          setStaff((arr) => (checked ? arr.filter((m) => m.id !== emp.id) : [...arr, toStaffSnapshot(emp)]))
-                        }
-                        className={`flex items-center gap-2 rounded-xl p-2 border text-left transition-all ${checked ? "border-primary ring-2 ring-primary/30 bg-primary/5" : "border-border hover:bg-secondary/50"} ${!emp.is_active ? "opacity-50" : ""}`}
-                      >
-                        {emp.image_url ? (
-                          <img src={emp.image_url} alt="" className="h-8 w-8 rounded-full object-cover" />
-                        ) : (
-                          <div className="h-8 w-8 rounded-full bg-gradient-primary flex items-center justify-center text-xs font-semibold text-primary-foreground">{emp.name.charAt(0).toUpperCase()}</div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium truncate">{emp.name}</p>
-                          <p className="text-[11px] text-muted-foreground truncate">{!emp.is_active ? "Inactive — remove to save" : emp.has_own_schedule ? "Own schedule" : "Service schedule"}</p>
-                        </div>
-                        {checked && <Check className="h-4 w-4 text-primary shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" className="rounded-xl bg-gradient-primary text-primary-foreground hover:opacity-90">{editing ? "Save" : "Create"}</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {form && (
+        <ServiceForm
+          target={form}
+          bizId={bizId}
+          currency={currency}
+          timeZone={profile?.timezone || DEFAULT_TIMEZONE}
+          multiLocation={multiLocation}
+          services={services}
+          locations={locations}
+          categories={categories}
+          employees={employees}
+          onCategoryAdded={(c) => setCategories((list) => [...list, c])}
+          onEmployeeAdded={(e) => setEmployees((list) => [...list, e])}
+          onClose={() => setForm(null)}
+          onSaved={onServiceSaved}
+        />
+      )}
     </div>
+  );
+}
+
+function ActionsMenu({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={label} className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+    </DropdownMenu>
   );
 }

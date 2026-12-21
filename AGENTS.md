@@ -27,3 +27,5 @@
 - Reserve lead-form meetings and save their leads in one server-only database transaction with schedule checks and capacity locking, because retries must not create duplicate meetings or orphan leads.
 
 - Bookings reserved through the lead form (`findLeadMeetings`) never get a check-in QR code in emails, tickets or the dashboard; the ticket page reads its details from `/api/public/bookings/ticket` with the booking's secret token, and shares `getCancelState` with the cancel endpoint, because the page and the server must agree on when cancelling is allowed.
+
+- Keep the service form (`src/components/ServiceForm.tsx`) short: name, price, duration, location, category, staff and an hours summary up front, everything else under "More options" with working defaults; new services start with the hours most used at that location (`startingHours`), because owners add services often and rarely need the rest.
