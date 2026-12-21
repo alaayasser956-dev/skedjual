@@ -691,8 +691,8 @@ function Stat({ label, value, mono }: { label: string; value: string; mono?: boo
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    confirmed: "bg-success/15 text-success",
-    pending: "bg-warning/15 text-warning",
+    confirmed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+    pending: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
     cancelled: "bg-destructive/15 text-destructive",
     completed: "bg-muted text-muted-foreground",
   };

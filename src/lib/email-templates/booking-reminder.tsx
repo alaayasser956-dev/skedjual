@@ -39,7 +39,6 @@ const Email = ({
       subtitle={`${first ? `${first}, just` : "Just"} a reminder of your upcoming booking with ${businessName}.`}
       footer={
         <>
-          <Text style={styles.footer}>Can't make it? Reply to this email to reschedule.</Text>
           <Text style={styles.footer}>Booked with Skedjual</Text>
         </>
       }

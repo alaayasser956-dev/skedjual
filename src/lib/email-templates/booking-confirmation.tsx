@@ -64,7 +64,6 @@ const Email = ({
       }
       footer={
         <>
-          <Text style={styles.footer}>Need to change something? Just reply to this email.</Text>
           <Text style={styles.footer}>Booked with Skedjual</Text>
         </>
       }
