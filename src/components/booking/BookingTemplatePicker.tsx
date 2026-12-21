@@ -2,45 +2,22 @@ import { Check } from "lucide-react";
 import { BOOKING_TEMPLATES, type BookingTemplate } from "@/lib/booking-templates";
 
 function Thumb({ id }: { id: BookingTemplate }) {
-  if (id === "glass") {
+  if (id === "prism") {
     return (
       <div className="relative h-24 overflow-hidden rounded-md bg-background">
-        <div className="absolute -left-4 -top-6 h-20 w-20 rounded-full bg-primary/50 blur-xl" />
-        <div className="absolute -bottom-8 -right-4 h-20 w-20 rounded-full bg-primary/30 blur-xl" />
-        <div className="relative m-2.5 space-y-1.5">
-          <div className="mx-auto h-1.5 w-10 rounded-full bg-foreground/30" />
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-4 rounded-xl border border-foreground/10 bg-card/60" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (id === "editorial") {
-    return (
-      <div className="h-24 rounded-md bg-background p-2.5">
-        <div className="mb-1.5 h-2 w-14 rounded-sm bg-foreground" />
-        <div className="mb-1 h-px bg-foreground" />
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-center justify-between border-t border-foreground/20 py-1.5">
-            <div className="h-1.5 w-12 rounded-sm bg-foreground/60" />
-            <div className="h-1.5 w-3 rounded-sm bg-foreground/30" />
+        <div className="absolute -left-5 -top-7 h-20 w-20 rounded-full bg-foreground/25 blur-xl" />
+        <div className="absolute -bottom-9 -right-3 h-20 w-20 rounded-full bg-foreground/15 blur-xl" />
+        <div className="relative m-2.5 rounded-2xl border border-white/30 bg-card/40 p-2 backdrop-blur-md">
+          <div className="mb-1.5 flex items-center gap-1">
+            <div className="h-3 w-3 rounded-full bg-gradient-primary" />
+            <div className="h-1.5 w-10 rounded-full bg-foreground/40" />
           </div>
-        ))}
-      </div>
-    );
-  }
-  if (id === "aurora") {
-    return (
-      <div className="relative h-24 overflow-hidden rounded-md bg-background">
-        <div className="absolute -right-5 -top-6 h-20 w-20 rounded-full bg-primary/50 blur-xl" />
-        <div className="absolute -bottom-8 -left-5 h-20 w-20 rounded-full bg-accent blur-xl" />
-        <div className="relative m-2.5 space-y-1.5">
-          <div className="mx-auto h-4 w-4 rounded-full bg-gradient-primary" />
-          {[0, 1].map((i) => (
-            <div key={i} className="h-5 rounded-2xl border border-primary/20 bg-card" />
-          ))}
-          <div className="mx-auto h-3 w-14 rounded-full bg-gradient-primary" />
+          <div className="mb-1.5 flex gap-1">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className={`h-3.5 flex-1 rounded-full ${i === 1 ? "bg-gradient-primary" : "bg-foreground/10"}`} />
+            ))}
+          </div>
+          <div className="h-3.5 rounded-full bg-gradient-primary" />
         </div>
       </div>
     );
@@ -57,7 +34,7 @@ function Thumb({ id }: { id: BookingTemplate }) {
 
 export function BookingTemplatePicker({ value, onChange }: { value: BookingTemplate; onChange: (v: BookingTemplate) => void }) {
   return (
-    <div role="radiogroup" aria-label="Booking page look" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div role="radiogroup" aria-label="Booking page look" className="grid gap-3 max-w-xl grid-cols-2">
       {BOOKING_TEMPLATES.map((t) => {
         const active = value === t.id;
         return (

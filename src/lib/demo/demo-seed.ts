@@ -139,7 +139,7 @@ export function createDemoDb(now = new Date()): DemoDb {
     brand_color: "#6366f1", currency: "EGP", timezone: null, slug: DEMO_SLUG, working_hours: hoursOf([0, 1, 2, 3, 4, 6]),
     slot_interval_minutes: 30, slot_capacity: 1, show_booking_codes: true, email_branding_enabled: false,
     google_review_url: null, google_place_id: null, google_maps_url: null, location_address: null, review_request_enabled: false,
-    approval_status: "approved", is_active: true, features: { multi_location_enabled: true }, booking_theme: "system", booking_template: "glass",
+    approval_status: "approved", is_active: true, features: { multi_location_enabled: true }, booking_theme: "system", booking_template: "classic",
     reminder_hours_before: 12, created_at: created, updated_at: created,
   };
 
