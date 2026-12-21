@@ -121,19 +121,21 @@ function ScanPage() {
     }
 
     if (booking.status !== "completed") {
-      const { error: upErr } = await supabase
+      const { data: updated, error: upErr } = await supabase
         .from("bookings")
         .update({ status: "completed" })
-        .eq("id", booking.id);
-      if (upErr) {
-        toast.error(upErr.message);
+        .eq("id", booking.id)
+        .select("id");
+      if (upErr || !updated?.length) {
+        toast.error(upErr?.message ?? "Couldn't mark this booking as completed.");
         setProcessing(false);
         return;
       }
       sendReview({ data: { bookingId: booking.id } }).catch(() => { /* silent */ });
     }
 
-    setResult(booking as ScannedBooking);
+    setResult({ ...booking, status: "completed" } as ScannedBooking);
+    toast.success("Booking marked as completed");
     setAnimatingCheck(true);
     setProcessing(false);
     setTimeout(() => setAnimatingCheck(false), 1400);
@@ -187,7 +189,8 @@ function ScanPage() {
           <div className="mt-6 rounded-2xl border border-border bg-secondary/30 p-5 animate-fade-in">
             <div className="flex items-center gap-2 text-success mb-3">
               <CheckCircle2 className="h-5 w-5" />
-              <span className="font-medium">Checked in & marked complete</span>
+              <span className="font-medium">Checked in</span>
+              <span className="ml-auto rounded-md bg-foreground px-2 py-0.5 text-xs font-medium text-background">Completed</span>
             </div>
             <p className="text-lg font-semibold">{result.customer_name}</p>
             <p className="text-sm text-muted-foreground">{result.customer_email}</p>

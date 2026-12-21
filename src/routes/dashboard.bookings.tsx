@@ -113,6 +113,13 @@ function BookingsPage() {
 
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [bizId, tab]);
+  // Refresh when coming back to this tab, e.g. after scanning a QR code on the scan page.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+    // eslint-disable-next-line
+  }, [bizId, tab]);
 
   const sendReview = demoAware(useServerFn(sendReviewRequest), () => ({ sent: false }));
   const sendReminderFn = demoAware(useServerFn(sendBookingReminder), (options?: { data?: { bookingId?: string } }) => demoActions.markReminderSent(options?.data?.bookingId ?? ""));
@@ -781,8 +788,8 @@ function ManualBookingDialog({
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    confirmed: "bg-success/15 text-success",
-    pending: "bg-warning/15 text-warning",
+    confirmed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+    pending: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
     cancelled: "bg-destructive/15 text-destructive",
     completed: "bg-muted text-muted-foreground",
   };
