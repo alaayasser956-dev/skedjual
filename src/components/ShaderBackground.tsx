@@ -21,8 +21,9 @@ const PALETTE_SHADER: Record<Palette, { light: string[]; dark: string[] }> = {
   },
 };
 
-export function ShaderBackground({ forceDark }: { forceDark?: boolean } = {}) {
-  const { theme, palette } = useTheme();
+export function ShaderBackground({ forceDark, palette: paletteOverride }: { forceDark?: boolean; palette?: Palette } = {}) {
+  const { theme, palette: themePalette } = useTheme();
+  const palette = paletteOverride ?? themePalette;
   const isDark = forceDark ?? theme === "dark";
   const cfg = PALETTE_SHADER[palette];
   const ref = useRef<HTMLDivElement>(null);

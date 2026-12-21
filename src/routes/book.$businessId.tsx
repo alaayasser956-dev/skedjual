@@ -1,5 +1,5 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Calendar, CheckCircle2, Clock, Loader2, MapPin } from "lucide-react";
 import { publicSupabase as supabase } from "@/lib/data-client";
 import { isDemoBookingPage } from "@/lib/demo/demo-mode";
@@ -18,7 +18,7 @@ import { BookingStage, BookingProgress } from "@/components/booking/BookingStage
 import { StudioTimetable } from "@/components/studio/StudioTimetable";
 import { LeadForm } from "@/components/booking/LeadForm";
 import { parseLeadQuestions, parsePageMode, type PublicLeadForm } from "@/lib/lead-form";
-import { brandStyleVars, parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
+import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
 
 export const Route = createFileRoute("/book/$businessId")({
   head: () => ({
@@ -204,6 +204,10 @@ function PublicBookingPage() {
     if (!profile) return;
     const root = document.documentElement;
     const previous = root.classList.contains("dark");
+    // Booking pages are always plain black and white, whatever color palette the
+    // viewer picked for their own dashboard on this device.
+    const previousPalette = root.getAttribute("data-palette");
+    root.setAttribute("data-palette", "graphite");
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
       const dark =
@@ -217,6 +221,8 @@ function PublicBookingPage() {
     return () => {
       media.removeEventListener("change", apply);
       root.classList.toggle("dark", previous);
+      if (previousPalette) root.setAttribute("data-palette", previousPalette);
+      else root.removeAttribute("data-palette");
     };
   }, [profile?.booking_theme, profile]);
 
@@ -501,9 +507,8 @@ function PublicBookingPage() {
     <div
       className="booking-tpl relative min-h-screen pt-12 pb-20 px-4"
       data-tpl={template}
-      style={template === "classic" ? undefined : (brandStyleVars(profile.brand_color) as CSSProperties)}
     >
-      {template === "classic" && <ShaderBackground forceDark={pageDark} />}
+      {template === "classic" && <ShaderBackground forceDark={pageDark} palette="graphite" />}
       <div className="tpl-content relative max-w-2xl mx-auto">
 
 
