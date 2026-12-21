@@ -18,7 +18,7 @@ import { BookingStage, BookingProgress } from "@/components/booking/BookingStage
 import { StudioTimetable } from "@/components/studio/StudioTimetable";
 import { LeadForm } from "@/components/booking/LeadForm";
 import { parseLeadQuestions, parsePageMode, type PublicLeadForm } from "@/lib/lead-form";
-import { brandStyleVars, parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
+import { brandStyleVars, type BookingTemplate } from "@/lib/booking-templates";
 
 export const Route = createFileRoute("/book/$businessId")({
   head: () => ({
@@ -192,7 +192,8 @@ function PublicBookingPage() {
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<ServiceLocation | null>(null);
   const [pageDark, setPageDark] = useState(false);
-  const [template, setTemplate] = useState<BookingTemplate>("classic");
+  // Every business uses the classic booking page look for now.
+  const template = "classic" as BookingTemplate;
   const [studio, setStudio] = useState<{ cutoff: number; requirePackage: boolean } | null>(null);
   const [leadForm, setLeadForm] = useState<PublicLeadForm | null>(null);
   const [view, setView] = useState<"book" | "lead">("book");
@@ -253,13 +254,11 @@ function PublicBookingPage() {
       };
       setProfile(prof);
 
-      const [{ data: svcs, error: servicesError }, { data: locs, error: locationsError }, { data: cats, error: categoriesError }, tplResult] = await Promise.all([
+      const [{ data: svcs, error: servicesError }, { data: locs, error: locationsError }, { data: cats, error: categoriesError }] = await Promise.all([
         supabase.rpc("get_active_services_for_business", { p_business_id: prof.id }),
         supabase.rpc("get_locations_for_business", { p_business_id: prof.id }),
         supabase.rpc("get_booking_categories_for_business", { p_business_id: prof.id }),
-        supabase.rpc("get_booking_template_for_business", { p_business_id: prof.id }),
       ]);
-      setTemplate(parseBookingTemplate(tplResult.data));
       // Skedjual Studios businesses show a class timetable instead of the service flow.
       const { data: studioInfo } = await supabase.rpc("get_studio_public_info", { p_business_id: prof.id });
       const info = (studioInfo as unknown as Array<{ is_studio: boolean; cancel_cutoff_hours: number; require_package: boolean }> | null)?.[0];
