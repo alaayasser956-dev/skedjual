@@ -261,6 +261,15 @@ function rpc(name: string, args: Row): Result {
         .forEach((b) => counts.set(b.starts_at, (counts.get(b.starts_at) ?? 0) + 1));
       return ok([...counts].map(([starts_at, taken_count]) => ({ starts_at, taken_count })));
     }
+    case "get_busy_blocks": {
+      if (args.p_business_id !== profile.id) return ok([]);
+      const from = Date.parse(args.p_from), to = Date.parse(args.p_to);
+      return ok(db.bookings
+        .filter((b) => live(b) && !b.class_session_id)
+        .filter((b) => { const s = Date.parse(b.starts_at); return s < to && s + Math.max(Number(b.duration_minutes) || 1, 1) * 60_000 > from; })
+        .map((b) => ({ starts_at: b.starts_at, duration_minutes: Math.max(Number(b.duration_minutes) || 1, 1), staff_id: b.staff_id ?? null, service_id: b.service_id ?? null })));
+    }
+    case "get_business_timezone": return ok(args.p_business_id === profile.id ? (profile.timezone || "Africa/Cairo") : null);
     case "get_service_day_count": {
       const from = Date.parse(args.p_from), to = Date.parse(args.p_to);
       return ok(db.bookings.filter((b) => live(b) && b.service_id === args.p_service_id && Date.parse(b.starts_at) >= from && Date.parse(b.starts_at) < to).length);

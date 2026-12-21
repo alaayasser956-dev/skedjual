@@ -1408,6 +1408,15 @@ export type Database = {
         Args: { p_business_id: string }
         Returns: string
       }
+      get_busy_blocks: {
+        Args: { p_business_id: string; p_from: string; p_to: string }
+        Returns: {
+          duration_minutes: number
+          service_id: string | null
+          staff_id: string | null
+          starts_at: string
+        }[]
+      }
       get_business_by_id: {
         Args: { p_id: string }
         Returns: {
@@ -1478,6 +1487,10 @@ export type Database = {
           p_to: string
         }
         Returns: number
+      }
+      get_business_timezone: {
+        Args: { p_business_id: string }
+        Returns: string
       }
       get_slot_counts: {
         Args: { p_business_id: string; p_from: string; p_to: string }

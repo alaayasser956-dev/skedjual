@@ -1,4 +1,13 @@
 import { addMinutes, isBefore } from "date-fns";
+import { TZDate } from "@date-fns/tz";
+
+/** Time zone used when a business has not picked one. */
+export const DEFAULT_TIMEZONE = "Africa/Cairo";
+
+/** "Now" as seen on the business's wall clock, so days and hours follow the business, not the visitor. */
+export function nowIn(timeZone: string): TZDate {
+  return TZDate.tz(timeZone || DEFAULT_TIMEZONE);
+}
 
 export interface WorkingHoursDay {
   enabled: boolean;
@@ -27,32 +36,71 @@ export const DAY_LABELS = [
   { key: "6", label: "Saturday" },
 ];
 
-/** Returns slot start Date objects within [day open, day close - service duration]. */
+/**
+ * Returns slot start times within [day open, day close - service duration].
+ * Opening hours are read on the business's clock when `timeZone` is given,
+ * whatever the visitor's phone is set to; otherwise on the device's clock.
+ */
 export function generateDaySlots(
-  date: Date,
+  day: Date,
   workingHours: WorkingHours,
   intervalMinutes: number,
   serviceDuration: number,
+  timeZone?: string,
 ): Date[] {
+  const date = new TZDate(day.getTime(), timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone);
   const dow = date.getDay().toString();
   const cfg = workingHours?.[dow] ?? DEFAULT_WORKING_HOURS[dow];
   if (!cfg?.enabled) return [];
 
   const [oh, om] = cfg.open.split(":").map(Number);
   const [ch, cm] = cfg.close.split(":").map(Number);
-  const open = new Date(date);
+  const open = new TZDate(date.getTime(), date.timeZone!);
   open.setHours(oh, om, 0, 0);
-  const close = new Date(date);
+  const close = new TZDate(date.getTime(), date.timeZone!);
   close.setHours(ch, cm, 0, 0);
 
   const slots: Date[] = [];
   const now = new Date();
-  let cur = new Date(open);
+  let cur: Date = new TZDate(open.getTime(), date.timeZone!);
   while (true) {
     const end = addMinutes(cur, serviceDuration);
     if (!isBefore(end, close) && end.getTime() !== close.getTime()) break;
-    if (isBefore(now, cur)) slots.push(new Date(cur));
+    if (isBefore(now, cur)) slots.push(new TZDate(cur.getTime(), date.timeZone!));
     cur = addMinutes(cur, intervalMinutes);
   }
   return slots;
+}
+
+/** A booking that takes up time on the public booking page (no customer details). */
+export interface BusyBlock {
+  starts_at: string;
+  duration_minutes: number;
+  staff_id: string | null;
+  service_id: string | null;
+}
+
+/**
+ * Most bookings running at the same moment anywhere inside [start, end).
+ * With a staff id only that person's bookings count; without one, every
+ * booking counts. Mirrors `booking_peak_load` in the database, which has the
+ * final say when the booking is saved.
+ */
+export function peakLoad(blocks: BusyBlock[], staffId: string | null, start: Date, end: Date): number {
+  const s = start.getTime();
+  const e = end.getTime();
+  const rel = blocks
+    .filter((b) => staffId == null || b.staff_id === staffId)
+    .map((b) => {
+      const bs = Date.parse(b.starts_at);
+      return { s: bs, e: bs + Math.max(b.duration_minutes || 1, 1) * 60_000 };
+    })
+    .filter((b) => b.s < e && b.e > s);
+  const points = [s, ...rel.map((b) => b.s).filter((p) => p > s)];
+  let peak = 0;
+  for (const p of points) {
+    const n = rel.filter((b) => b.s <= p && b.e > p).length;
+    if (n > peak) peak = n;
+  }
+  return peak;
 }

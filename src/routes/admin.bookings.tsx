@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -41,11 +42,15 @@ function AllBookingsPage() {
     (async () => {
       const [{ data: profs }, { data: bs }, { data: cls }] = await Promise.all([
         supabase.from("profiles").select("id, business_name, email"),
-        supabase
-          .from("bookings")
-          .select("id, user_id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, booking_code, created_at, client_ref")
-          .order("starts_at", { ascending: false }),
-        supabase.from("imported_clients").select("id, client_code"),
+        fetchAllRows((from, to) =>
+          supabase
+            .from("bookings")
+            .select("id, user_id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, booking_code, created_at, client_ref")
+            .order("starts_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
+        fetchAllRows((from, to) => supabase.from("imported_clients").select("id, client_code").order("id").range(from, to)),
       ]);
       setAccounts((profs ?? []).map((p) => ({ id: p.id, name: p.business_name || p.email, email: p.email })));
       setBookings(bs ?? []);

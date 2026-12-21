@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { supabase } from "@/lib/data-client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -77,11 +78,15 @@ function DashboardOverview() {
     if (!user) return;
     (async () => {
       const [{ data: bookings }, { data: svcs }, { data: locs }] = await Promise.all([
-        supabase
-          .from("bookings")
-          .select("id, customer_name, customer_email, starts_at, status, service_id, location_id, created_at")
-          .eq("user_id", bizId)
-          .order("starts_at", { ascending: false }),
+        fetchAllRows((from, to) =>
+          supabase
+            .from("bookings")
+            .select("id, customer_name, customer_email, starts_at, status, service_id, location_id, created_at")
+            .eq("user_id", bizId)
+            .order("starts_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
         supabase
           .from("services")
           .select("id, name, price_cents, location_id")

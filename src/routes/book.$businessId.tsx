@@ -10,15 +10,27 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ShaderBackground } from "@/components/ShaderBackground";
 import { format, addDays, startOfDay } from "date-fns";
+import { TZDate } from "@date-fns/tz";
 import { toast } from "sonner";
 import { formatMoney } from "@/lib/currency";
-import { generateDaySlots, DEFAULT_WORKING_HOURS, type WorkingHours } from "@/lib/availability";
+import { generateDaySlots, peakLoad, nowIn, DEFAULT_TIMEZONE, DEFAULT_WORKING_HOURS, type BusyBlock, type WorkingHours } from "@/lib/availability";
 import { BookingQRCode, encodeBookingQR } from "@/components/BookingQRCode";
 import { BookingStage, BookingProgress } from "@/components/booking/BookingStage";
 import { StudioTimetable } from "@/components/studio/StudioTimetable";
 import { LeadForm } from "@/components/booking/LeadForm";
 import { parseLeadQuestions, parsePageMode, type PublicLeadForm } from "@/lib/lead-form";
 import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
+
+/** Plain UTC ISO string (zoned dates would otherwise print with an offset). */
+function utcIso(date: Date) {
+  return new Date(date.getTime()).toISOString();
+}
+
+/** "Africa/Cairo" -> "Cairo time" for the note under the times. */
+function timeZoneLabel(timeZone: string) {
+  const city = timeZone.split("/").pop()?.replace(/_/g, " ");
+  return city ? `${city} time` : timeZone;
+}
 
 export const Route = createFileRoute("/book/$businessId")({
   head: () => ({
@@ -168,7 +180,10 @@ function PublicBookingPage() {
   const [locations, setLocations] = useState<ServiceLocation[]>([]);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
 
-  const [slotCounts, setSlotCounts] = useState<Record<number, number>>({});
+  const [busyBlocks, setBusyBlocks] = useState<BusyBlock[]>([]);
+  // Times follow the business's clock, not the visitor's phone.
+  const [timeZone, setTimeZone] = useState(DEFAULT_TIMEZONE);
+  const [busyVersion, setBusyVersion] = useState(0);
   const [dayCount, setDayCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState<"location" | "category" | "service" | "staff" | "slot" | "details" | "done">("service");
@@ -265,6 +280,8 @@ function PublicBookingPage() {
         supabase.rpc("get_booking_categories_for_business", { p_business_id: prof.id }),
         supabase.rpc("get_booking_template_for_business", { p_business_id: prof.id }),
       ]);
+      const { data: tz } = await supabase.rpc("get_business_timezone", { p_business_id: prof.id });
+      setTimeZone(typeof tz === "string" && tz ? tz : DEFAULT_TIMEZONE);
       setTemplate(parseBookingTemplate(tplResult.data));
       // Skedjual Studios businesses show a class timetable instead of the service flow.
       const { data: studioInfo } = await supabase.rpc("get_studio_public_info", { p_business_id: prof.id });
@@ -312,35 +329,33 @@ function PublicBookingPage() {
     })();
   }, [businessId]);
 
-  // Load slot counts when day or profile changes
+  // Load the times already taken on the chosen day (business time zone)
   useEffect(() => {
     if (!profile) return;
-    const from = startOfDay(addDays(new Date(), day));
-    const to = startOfDay(addDays(new Date(), day + 1));
+    const from = startOfDay(addDays(nowIn(timeZone), day));
+    const to = startOfDay(addDays(nowIn(timeZone), day + 1));
+    let stale = false;
     supabase
-      .rpc("get_slot_counts", {
+      .rpc("get_busy_blocks", {
         p_business_id: profile.id,
-        p_from: from.toISOString(),
-        p_to: to.toISOString(),
+        p_from: utcIso(from),
+        p_to: utcIso(to),
       })
       .then(({ data }) => {
-        const map: Record<number, number> = {};
-        (data ?? []).forEach((r: { starts_at: string; taken_count: number }) => {
-          map[new Date(r.starts_at).getTime()] = Number(r.taken_count);
-        });
-        setSlotCounts(map);
+        if (!stale) setBusyBlocks((data ?? []) as unknown as BusyBlock[]);
       });
-  }, [profile, day, step]);
+    return () => { stale = true; };
+  }, [profile, day, step, timeZone, busyVersion]);
 
   // Date-only services: count this service's bookings for the whole day
   useEffect(() => {
     if (!profile || !service || service.has_time !== false) return;
-    const from = startOfDay(addDays(new Date(), day));
-    const to = startOfDay(addDays(new Date(), day + 1));
+    const from = startOfDay(addDays(nowIn(timeZone), day));
+    const to = startOfDay(addDays(nowIn(timeZone), day + 1));
     supabase
-      .rpc("get_service_day_count", { p_business_id: profile.id, p_service_id: service.id, p_from: from.toISOString(), p_to: to.toISOString() })
+      .rpc("get_service_day_count", { p_business_id: profile.id, p_service_id: service.id, p_from: utcIso(from), p_to: utcIso(to) })
       .then(({ data }) => setDayCount(Number(data ?? 0)));
-  }, [profile, service, day, step]);
+  }, [profile, service, day, step, timeZone, busyVersion]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -357,31 +372,7 @@ function PublicBookingPage() {
     setSubmitting(true);
 
     const noSchedule = service.has_schedule === false;
-    // Re-check capacity before insert (service's per-slot setting wins over the business default)
-    const dateOnly = !noSchedule && service.has_time === false;
-    if (dateOnly) {
-      const from = startOfDay(slot);
-      const { data: cnt } = await supabase.rpc("get_service_day_count", { p_business_id: profile.id, p_service_id: service.id, p_from: from.toISOString(), p_to: addDays(from, 1).toISOString() });
-      if (Number(cnt ?? 0) >= (service.slot_capacity ?? profile.slot_capacity)) {
-        setSubmitting(false);
-        toast.error("This day just filled up. Please pick another date.");
-        setStep("slot");
-        return;
-      }
-    }
-    const fresh = noSchedule || dateOnly ? { data: [] as { taken_count: number }[] } : await (async () => { const r = await supabase.rpc("get_slot_counts", {
-      p_business_id: profile.id,
-      p_from: new Date(slot.getTime() - 60_000).toISOString(),
-      p_to: new Date(slot.getTime() + 60_000).toISOString(),
-    }); return { data: r.data ?? [] }; })();
-    const taken = fresh.data?.[0]?.taken_count ? Number(fresh.data[0].taken_count) : 0;
-    const effectiveCapacity = service?.slot_capacity ?? profile.slot_capacity;
-    if (!noSchedule && !dateOnly && taken >= effectiveCapacity) {
-      setSubmitting(false);
-      toast.error("This slot just filled up. Please pick another time.");
-      setStep("slot");
-      return;
-    }
+    // The database checks the slot is still free when the booking is saved.
 
     // Generate the row identifiers client-side so we don't need a SELECT-back
     // (anon doesn't have a SELECT policy on bookings).
@@ -400,7 +391,7 @@ function PublicBookingPage() {
       customer_name: name,
       customer_email: email,
       customer_phone: normalizedPhone,
-      starts_at: (noSchedule ? new Date() : slot).toISOString(),
+      starts_at: utcIso(noSchedule ? new Date() : slot),
       duration_minutes: service.duration_minutes,
       notes: notes || null,
       status: "pending",
@@ -416,7 +407,15 @@ function PublicBookingPage() {
     });
 
     setSubmitting(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      if (error.message.includes("SLOT_FULL")) {
+        toast.error(error.message.replace(/^SLOT_FULL:\s*/, ""));
+        setBusyVersion((v) => v + 1);
+        setStep("slot");
+        return;
+      }
+      return toast.error(error.message);
+    }
     setBookingCode(code);
     setBookingId(bookingId);
     setConfirmToken(confirmationToken);
@@ -450,6 +449,7 @@ function PublicBookingPage() {
     );
   }
 
+  const visitorTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const businessName = profile.business_name || "Book an appointment";
   const capacity = service?.slot_capacity ?? profile.slot_capacity;
   const interval = service?.slot_interval_minutes ?? profile.slot_interval_minutes;
@@ -458,10 +458,11 @@ function PublicBookingPage() {
 
   const slotsForDay = service
     ? generateDaySlots(
-        addDays(startOfDay(new Date()), day),
+        addDays(startOfDay(nowIn(timeZone)), day),
         effectiveHours,
         interval,
         service.duration_minutes,
+        timeZone,
       )
     : [];
 
@@ -491,7 +492,7 @@ function PublicBookingPage() {
 
   const firstAvailableDay = (hours: WorkingHours) => {
     for (let offset = 0; offset < 14; offset += 1) {
-      const date = addDays(startOfDay(new Date()), offset);
+      const date = addDays(startOfDay(nowIn(timeZone)), offset);
       if (hours[date.getDay().toString()]?.enabled) return offset;
     }
     return 0;
@@ -817,7 +818,7 @@ function PublicBookingPage() {
 
             <div className="flex gap-2 overflow-x-auto pb-3 -mx-1 px-1">
               {Array.from({ length: 14 }, (_, i) => {
-                const d = addDays(startOfDay(new Date()), i);
+                const d = addDays(startOfDay(nowIn(timeZone)), i);
                 const active = day === i;
                 const dowCfg = effectiveHours[d.getDay().toString()];
                 const closed = !dowCfg?.enabled;
@@ -843,9 +844,9 @@ function PublicBookingPage() {
             </div>
 
             {service.has_time === false ? (() => {
-              const d = addDays(startOfDay(new Date()), day);
+              const d = addDays(startOfDay(nowIn(timeZone)), day);
               const open = !!effectiveHours[d.getDay().toString()]?.enabled;
-              const noon = new Date(d); noon.setHours(12, 0, 0, 0);
+              const noon = new TZDate(d.getTime(), timeZone); noon.setHours(12, 0, 0, 0);
               const full = dayCount >= capacity;
               return (
                 <div className="mt-4 text-center space-y-3">
@@ -862,7 +863,7 @@ function PublicBookingPage() {
             })() : (<>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-4">
               {slotsForDay.map((s) => {
-                const taken = slotCounts[s.getTime()] ?? 0;
+                const taken = peakLoad(busyBlocks, selectedStaff?.id ?? null, s, new Date(s.getTime() + Math.max(service.duration_minutes || 1, 1) * 60_000));
                 const full = taken >= capacity;
                 return (
                   <button
@@ -881,9 +882,14 @@ function PublicBookingPage() {
                 );
               })}
             </div>
+            {slotsForDay.length > 0 && visitorTimeZone !== timeZone && (
+              <p className="mt-3 text-xs text-center text-muted-foreground">
+                Times are shown in the business's local time ({timeZoneLabel(timeZone)}).
+              </p>
+            )}
             {slotsForDay.length === 0 && (
               <p className="text-sm text-center text-muted-foreground py-8">
-                {effectiveHours[addDays(startOfDay(new Date()), day).getDay().toString()]?.enabled
+                {effectiveHours[addDays(startOfDay(nowIn(timeZone)), day).getDay().toString()]?.enabled
                   ? "No times available on this day."
                   : "Closed on this day. Pick another date."}
               </p>
