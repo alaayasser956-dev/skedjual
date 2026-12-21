@@ -14,27 +14,17 @@ function variantsFor(template: BookingTemplate, reduced: boolean): Variants {
       exit: { opacity: 0, transition: { duration: 0.1 } },
     };
   }
-  if (template === "glass") {
+  if (template === "prism") {
     return {
-      enter: (dir: number) => ({ opacity: 0, x: dir * 56, scale: 0.97, filter: "blur(8px)" }),
+      enter: (dir: number) => ({ opacity: 0, x: dir * 36, scale: 0.96, filter: "blur(6px)" }),
       center: {
         opacity: 1, x: 0, scale: 1, filter: "blur(0px)",
-        transition: { type: "spring", stiffness: 260, damping: 26 },
+        transition: { type: "spring", stiffness: 320, damping: 24 },
       },
       exit: (dir: number) => ({
-        opacity: 0, x: dir * -40, scale: 0.98, filter: "blur(6px)",
-        transition: { duration: 0.16, ease: "easeIn" },
+        opacity: 0, x: dir * -28, scale: 0.98, filter: "blur(4px)",
+        transition: { duration: 0.14, ease: "easeIn" },
       }),
-    };
-  }
-  if (template === "aurora") {
-    return {
-      enter: (dir: number) => ({ opacity: 0, y: 26, x: dir * 18, scale: 0.97 }),
-      center: {
-        opacity: 1, y: 0, x: 0, scale: 1,
-        transition: { type: "spring", stiffness: 200, damping: 18 },
-      },
-      exit: { opacity: 0, y: -12, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } },
     };
   }
   return {

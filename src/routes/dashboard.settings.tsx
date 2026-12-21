@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Loader2, Upload, Image as ImageIcon, Sun, Moon, Globe, Link2, Hash, Bell, Palette, Laptop } from "lucide-react";
+import { Loader2, Upload, Image as ImageIcon, Sun, Moon, Globe, Link2, Hash, Bell, Palette, Laptop, LayoutTemplate } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme, PALETTES } from "@/lib/theme-context";
@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CURRENCIES } from "@/lib/currency";
+import { BookingTemplatePicker } from "@/components/booking/BookingTemplatePicker";
+import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
 
 import { toast } from "sonner";
 import { TeamAccounts } from "@/components/TeamAccounts";
@@ -62,6 +64,7 @@ function SettingsPage() {
   const [reminderHoursBefore, setReminderHoursBefore] = useState<number>(12);
   const [emailRemindersEnabled, setEmailRemindersEnabled] = useState<boolean>(true);
   const [bookingTheme, setBookingTheme] = useState<BookingTheme>("system");
+  const [bookingTemplate, setBookingTemplate] = useState<BookingTemplate>("classic");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -95,7 +98,8 @@ function SettingsPage() {
     setExistingSlug(profile.slug ?? "");
     setBrandColor(profile.brand_color ?? "#6366f1");
     setShowBookingCodes(profile.show_booking_codes ?? true);
-    const p = profile as unknown as { reminder_hours_before?: number; booking_theme?: string };
+    const p = profile as unknown as { reminder_hours_before?: number; booking_theme?: string; booking_template?: string };
+    setBookingTemplate(parseBookingTemplate(p.booking_template));
     setReminderHoursBefore(typeof p.reminder_hours_before === "number" ? p.reminder_hours_before : 12);
     setBookingTheme(
       p.booking_theme === "light" || p.booking_theme === "dark" || p.booking_theme === "system"
@@ -157,6 +161,7 @@ function SettingsPage() {
         show_booking_codes: showBookingCodes,
         reminder_hours_before: reminderHoursBefore,
         booking_theme: bookingTheme,
+        booking_template: bookingTemplate,
         features: { ...(profile?.features ?? {}), email_reminders_enabled: emailRemindersEnabled },
       } as never)
       .eq("id", bizId);
@@ -324,6 +329,14 @@ function SettingsPage() {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="grid gap-5 py-6 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8">
+              <div>
+                <p className="flex items-center gap-2 text-sm font-medium"><LayoutTemplate className="h-4 w-4" /> Booking page look</p>
+                <p className="mt-1 text-xs text-muted-foreground">Pick a design. Save to apply it.</p>
+              </div>
+              <BookingTemplatePicker value={bookingTemplate} onChange={setBookingTemplate} />
             </div>
 
             <div className="grid gap-5 py-6 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8">
