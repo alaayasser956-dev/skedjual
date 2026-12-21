@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendAppEmail } from "./send-app-email.server";
 import { notifyTeamForBooking } from "./notify-team.server";
+import { findLeadMeetings } from "./lead-meetings.server";
 
 /**
  * Server-only: send the confirmation (or reschedule confirmation) email for a
@@ -76,12 +77,16 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
   const ticketUrl = `${origin}/ticket?b=${booking.id}&t=${booking.confirmation_token ?? ""}`;
   const qrImageUrl = `${origin}/api/public/qr/${booking.id}?t=${booking.confirmation_token ?? ""}`;
 
+  // Lead form meetings get no QR code; the business email is for regular bookings.
+  const isLeadMeeting = (await findLeadMeetings(supabase, [booking])).has(booking.id);
+
   const result = await sendAppEmail({
     templateName: "booking-confirmation",
     recipientEmail: booking.customer_email,
     idempotencyKey: rescheduled ? `booking-confirm-${booking.id}-${booking.starts_at}` : `booking-confirm-${booking.id}`,
     templateData: {
       businessName: profile?.business_name || "Skedjual",
+      businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
       customerName: booking.customer_name,
       serviceName: service?.name || "your appointment",
       dateText,
@@ -92,7 +97,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       durationMinutes: service?.has_duration === false ? undefined : booking.duration_minutes,
       bookingCode: booking.booking_code,
       ticketUrl,
-      qrImageUrl,
+      qrImageUrl: isLeadMeeting ? undefined : qrImageUrl,
       brandColor: profile?.brand_color || "#111111",
       locationAddress: bookingLocationLabel || profile?.location_address || "",
       googleMapsUrl: location?.maps_url || profile?.google_maps_url || "",

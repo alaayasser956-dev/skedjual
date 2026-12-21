@@ -2,10 +2,11 @@ import React from "react";
 import { Text } from "@react-email/components";
 import { Ticket } from "./ticket";
 import type { TemplateEntry } from "./registry";
-import { ActionRow, EmailShell, safeColor, styles } from "./_layout";
+import { ActionRow, ContactLine, EmailShell, safeColor, styles } from "./_layout";
 
 interface Props {
   businessName?: string;
+  businessEmail?: string;
   customerName?: string;
   serviceName?: string;
   dateText?: string;
@@ -26,6 +27,7 @@ interface Props {
 
 const Email = ({
   businessName = "Skedjual",
+  businessEmail,
   customerName,
   serviceName = "your appointment",
   dateText = "",
@@ -86,6 +88,7 @@ const Email = ({
         primary={ticketUrl ? { href: ticketUrl, label: "View booking" } : undefined}
         secondary={mapsHref ? { href: mapsHref, label: "Directions" } : undefined}
       />
+      <ContactLine businessName={businessName} email={businessEmail} />
     </EmailShell>
   );
 };
@@ -97,6 +100,7 @@ export const template = {
   displayName: "Booking confirmation",
   previewData: {
     businessName: "Acme Salon",
+    businessEmail: "hello@acmesalon.com",
     customerName: "Jane Doe",
     serviceName: "Haircut & Style",
     dateText: "Tuesday, June 10, 2026",

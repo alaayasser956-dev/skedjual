@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getCancelState } from "@/lib/booking-ticket";
 
 /**
  * Public endpoint: customer-side booking cancellation.
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/public/bookings/cancel")({
 
         const { data: booking, error } = await supabaseAdmin
           .from("bookings")
-          .select("id, user_id, confirmation_token, status, starts_at, class_session_id")
+          .select("id, user_id, confirmation_token, status, starts_at, service_id, class_session_id")
           .eq("id", bookingId)
           .maybeSingle();
 
@@ -35,11 +36,9 @@ export const Route = createFileRoute("/api/public/bookings/cancel")({
         if (booking.status === "cancelled") {
           return Response.json({ ok: true, alreadyCancelled: true });
         }
-        if (new Date(booking.starts_at).getTime() <= Date.now()) {
-          return Response.json({ ok: false, error: "too_late" }, { status: 400 });
-        }
 
         // Studio classes: respect the studio's cancellation cut-off.
+        let cutoffHours = 0;
         if (booking.class_session_id) {
           const { data: rules } = await supabaseAdmin
             .from("profiles")
@@ -47,10 +46,17 @@ export const Route = createFileRoute("/api/public/bookings/cancel")({
             .eq("id", booking.user_id)
             .maybeSingle();
           const raw = (rules?.studio_rules ?? {}) as { cancel_cutoff_hours?: unknown };
-          const cutoffHours = Number(raw.cancel_cutoff_hours) || 0;
-          if (new Date(booking.starts_at).getTime() - cutoffHours * 3600_000 <= Date.now()) {
-            return Response.json({ ok: false, error: "too_late", cutoffHours }, { status: 400 });
-          }
+          cutoffHours = Number(raw.cancel_cutoff_hours) || 0;
+        }
+        const { data: service } = booking.service_id
+          ? await supabaseAdmin.from("services").select("has_schedule").eq("id", booking.service_id).maybeSingle()
+          : { data: null };
+        const cancel = getCancelState(
+          { status: booking.status, startsAt: booking.starts_at, hasSchedule: service?.has_schedule !== false, cutoffHours },
+          Date.now(),
+        );
+        if (!cancel.allowed) {
+          return Response.json({ ok: false, error: cancel.reason, cutoffHours: cancel.cutoffHours }, { status: 400 });
         }
 
         const { error: updErr } = await supabaseAdmin

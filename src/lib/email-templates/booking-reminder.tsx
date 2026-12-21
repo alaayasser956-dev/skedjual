@@ -1,11 +1,12 @@
 import React from "react";
 import { Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
-import { ActionRow, EmailShell, safeColor, styles } from "./_layout";
+import { ActionRow, ContactLine, EmailShell, safeColor, styles } from "./_layout";
 import { Ticket } from "./ticket";
 
 interface Props {
   businessName?: string;
+  businessEmail?: string;
   customerName?: string;
   serviceName?: string;
   dateText?: string;
@@ -18,6 +19,7 @@ interface Props {
 
 const Email = ({
   businessName = "Skedjual",
+  businessEmail,
   customerName,
   serviceName = "your appointment",
   dateText = "",
@@ -54,6 +56,7 @@ const Email = ({
         color={color}
         primary={ticketUrl ? { href: ticketUrl, label: "View booking" } : undefined}
       />
+      <ContactLine businessName={businessName} email={businessEmail} />
     </EmailShell>
   );
 };
@@ -65,6 +68,7 @@ export const template = {
   displayName: "Booking reminder",
   previewData: {
     businessName: "Acme Salon",
+    businessEmail: "hello@acmesalon.com",
     customerName: "Jane",
     serviceName: "Haircut & Style",
     dateText: "Tuesday, June 10, 2026",

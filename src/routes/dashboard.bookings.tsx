@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { hasFeature } from "@/lib/tiers";
 import { BookingQRCode, encodeBookingQR } from "@/components/BookingQRCode";
+import { LEAD_MEETING_NOTE } from "@/lib/booking-ticket";
 import { useServerFn } from "@tanstack/react-start";
 import { sendReviewRequest } from "@/lib/review-email.functions";
 import { sendBookingReminder, sendBookingCancellation } from "@/lib/booking-emails.functions";
@@ -75,6 +76,7 @@ function BookingsPage() {
   const [services, setServices] = useState<ServiceLite[]>([]);
   const [loading, setLoading] = useState(true);
   const [manualOpen, setManualOpen] = useState(false);
+  const [leadBookingIds, setLeadBookingIds] = useState<Set<string>>(new Set());
   const [qrBooking, setQrBooking] = useState<Booking | null>(null);
   const [editBooking, setEditBooking] = useState<Booking | null>(null);
   const [fromDate, setFromDate] = useState<Date | undefined>(undefined);
@@ -107,6 +109,9 @@ function BookingsPage() {
     setServices((svcs ?? []) as unknown as ServiceLite[]);
     const { data: locs } = await supabase.from("locations").select("id, name").eq("user_id", bizId).order("name");
     setLocations((locs ?? []) as unknown as LocationLite[]);
+    const { data: leads } = await fetchAllRows((from, to) =>
+      supabase.from("lead_submissions").select("booking_id").eq("owner_id", bizId).order("id").range(from, to));
+    setLeadBookingIds(new Set(((leads ?? []) as { booking_id: string | null }[]).flatMap((l) => l.booking_id ?? [])));
     setLoading(false);
 
   };
@@ -204,6 +209,9 @@ function BookingsPage() {
   };
 
 
+  /** Lead form meetings have no check-in QR code. */
+  const isLeadMeeting = (b: Booking) => b.notes === LEAD_MEETING_NOTE || leadBookingIds.has(b.id);
+
   const buildWhatsAppText = (b: Booking, kind: "confirmation" | "reminder") => {
     const biz = profile?.business_name || "We";
     const when = format(new Date(b.starts_at), "EEE, MMM d 'at' h:mm a");
@@ -222,7 +230,7 @@ function BookingsPage() {
       `Duration: ${b.duration_minutes} min`,
       profile?.show_booking_codes && b.booking_code ? `Reference: ${b.booking_code}` : null,
       ``,
-      `View your booking & check-in QR:`,
+      isLeadMeeting(b) ? `View your booking:` : `View your booking & check-in QR:`,
       ticketUrl,
       ``,
       footer,
@@ -434,7 +442,7 @@ function BookingsPage() {
                       <X className="h-4 w-4 mr-1" /> Cancel
                     </Button>
                   )}
-                  {qrEnabled && (
+                  {qrEnabled && !isLeadMeeting(b) && (
                     <Button size="sm" variant="ghost" onClick={() => setQrBooking(b)} className="rounded-lg" title="Show check-in QR">
                       <QrCode className="h-4 w-4" />
                     </Button>

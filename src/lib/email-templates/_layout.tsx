@@ -6,6 +6,7 @@ import {
   Container,
   Head,
   Html,
+  Link,
   Preview,
   Row,
   Section,
@@ -228,6 +229,17 @@ export const styles = {
   footerWrap: { padding: "24px 24px 0", textAlign: "center" as const },
   footer: { fontSize: "12px", lineHeight: "18px", color: "#a1a1aa", margin: "0 0 4px" },
 };
+
+/** How the customer reaches the business (the emails themselves come from a no-reply address). */
+export const ContactLine = ({ businessName, email }: { businessName: string; email?: string }) =>
+  email ? (
+    <Text style={{ ...styles.subtitle, fontSize: "14px", margin: "24px 0 0", textAlign: "center" }}>
+      Questions? Contact {businessName} at{" "}
+      <Link href={`mailto:${email}`} style={{ color: "#0a0a0a", textDecoration: "underline" }}>
+        {email}
+      </Link>
+    </Text>
+  ) : null;
 
 /** Soft grey box for free text the sender wrote (messages, notes). */
 export const NoteBox = ({ label, children }: { label: string; children: React.ReactNode }) => (
