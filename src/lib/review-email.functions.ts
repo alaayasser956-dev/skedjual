@@ -43,7 +43,7 @@ export const sendReviewRequest = createServerFn({ method: "POST" })
     if (!process.env.BREVO_API_KEY) return { sent: false, reason: "no_keys" };
 
     const biz = profile.business_name || "We";
-    const brand = profile.brand_color || "#6366f1";
+    const brand = "#0a0a0a"; // emails are black and white only
     const subject = `How was your visit with ${biz}?`;
     const text = `Hi ${booking.customer_name},\n\nThanks for choosing ${biz}! We'd love to hear about your experience. Please leave us a quick Google review:\n\n${reviewUrl}\n\nThank you!\n${biz}`;
     const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f7f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">

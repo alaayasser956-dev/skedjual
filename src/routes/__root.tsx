@@ -53,7 +53,7 @@ export const Route = createRootRoute({
   notFoundComponent: NotFoundComponent,
 });
 
-const themeInitScript = `(function(){try{var m=localStorage.getItem('skedjual-theme')||'light';var p=localStorage.getItem('skedjual-palette')||'graphite';var r=document.documentElement;if(m==='dark')r.classList.add('dark');if(p&&p!=='sunset')r.setAttribute('data-palette',p);}catch(e){document.documentElement.setAttribute('data-palette','graphite');}})();`;
+const themeInitScript = `(function(){try{var m=localStorage.getItem('skedjual-theme')||'light';var r=document.documentElement;if(m==='dark')r.classList.add('dark');r.setAttribute('data-palette','graphite');}catch(e){document.documentElement.setAttribute('data-palette','graphite');}})();`;
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
