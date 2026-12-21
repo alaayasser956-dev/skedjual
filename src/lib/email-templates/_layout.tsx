@@ -6,7 +6,6 @@ import {
   Container,
   Head,
   Html,
-  Link,
   Preview,
   Row,
   Section,
@@ -14,15 +13,16 @@ import {
 } from "@react-email/components";
 
 /**
- * Shared look for booking emails: soft grey canvas, white rounded card,
- * a header band in the business's brand colour, and table-based detail rows
- * (flexbox is ignored by Outlook and many webmail clients).
+ * Shared look for booking emails: minimal white card on a soft canvas, a
+ * small brand mark, big tight headline, and table-based rows (flexbox is
+ * ignored by Outlook and many webmail clients).
  */
 
-const FONT =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+export const FONT =
+  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+export const MONO = "'SF Mono', 'SFMono-Regular', Menlo, Consolas, monospace";
 
-/** Pick black or white text so the header stays readable on any brand colour. */
+/** Pick black or white text so it stays readable on any brand colour. */
 export function readableOn(hex: string): string {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return "#ffffff";
@@ -37,21 +37,27 @@ export function readableOn(hex: string): string {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.4 ? "#111111" : "#ffffff";
+  return lum > 0.4 ? "#0a0a0a" : "#ffffff";
 }
 
-export function safeColor(hex: string | undefined, fallback = "#111111"): string {
-  return hex && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex.trim())
-    ? hex.trim().startsWith("#")
-      ? hex.trim()
-      : `#${hex.trim()}`
+export function safeColor(hex: string | undefined, fallback = "#0a0a0a"): string {
+  const v = hex?.trim();
+  return v && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)
+    ? v.startsWith("#")
+      ? v
+      : `#${v}`
     : fallback;
+}
+
+/** Light brand colours (pale yellow etc.) vanish as text on white; fall back to ink. */
+export function inkOrBrand(color: string): string {
+  return readableOn(color) === "#0a0a0a" ? "#0a0a0a" : color;
 }
 
 export const EmailShell = ({
   preview,
   brandColor,
-  eyebrow,
+  businessName,
   title,
   subtitle,
   children,
@@ -59,13 +65,13 @@ export const EmailShell = ({
 }: {
   preview: string;
   brandColor: string;
-  eyebrow: string;
+  businessName: string;
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
   footer: React.ReactNode;
 }) => {
-  const fg = readableOn(brandColor);
+  const initial = (businessName.trim()[0] || "S").toUpperCase();
   return (
     <Html lang="en" dir="ltr">
       <Head>
@@ -76,12 +82,25 @@ export const EmailShell = ({
       <Body style={styles.body}>
         <Container style={styles.outer}>
           <Section style={styles.card}>
-            <Section style={{ ...styles.header, backgroundColor: brandColor }}>
-              <Text style={{ ...styles.eyebrow, color: fg }}>{eyebrow}</Text>
-              <Text style={{ ...styles.title, color: fg }}>{title}</Text>
-              {subtitle && <Text style={{ ...styles.subtitle, color: fg }}>{subtitle}</Text>}
-            </Section>
-            <Section style={styles.content}>{children}</Section>
+            <Row>
+              <Column style={{ width: "36px", verticalAlign: "middle" }}>
+                <div
+                  style={{
+                    ...styles.mark,
+                    backgroundColor: brandColor,
+                    color: readableOn(brandColor),
+                  }}
+                >
+                  {initial}
+                </div>
+              </Column>
+              <Column style={{ verticalAlign: "middle" }}>
+                <Text style={styles.brandName}>{businessName}</Text>
+              </Column>
+            </Row>
+            <Text style={styles.title}>{title}</Text>
+            {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+            {children}
           </Section>
           <Section style={styles.footerWrap}>{footer}</Section>
         </Container>
@@ -90,7 +109,7 @@ export const EmailShell = ({
   );
 };
 
-/** Label / value list, one table row per item, hairline between rows. */
+/** Minimal label / value rows with hairlines. */
 export const DetailList = ({
   items,
 }: {
@@ -98,9 +117,9 @@ export const DetailList = ({
 }) => {
   const rows = items.filter((i): i is [string, string] => !!i[1]);
   return (
-    <Section style={styles.details}>
-      {rows.map(([label, value], idx) => (
-        <Row key={label} style={idx < rows.length - 1 ? styles.detailRowDivider : undefined}>
+    <Section style={{ marginTop: "28px" }}>
+      {rows.map(([label, value]) => (
+        <Row key={label} style={styles.detailRow}>
           <Column style={styles.detailLabel}>{label}</Column>
           <Column style={styles.detailValue}>{value}</Column>
         </Row>
@@ -109,121 +128,107 @@ export const DetailList = ({
   );
 };
 
-export const PrimaryButton = ({
-  href,
+/** Filled pill + optional outline pill, side by side. */
+export const ActionRow = ({
+  primary,
+  secondary,
   color,
-  children,
 }: {
-  href: string;
+  primary?: { href: string; label: string };
+  secondary?: { href: string; label: string };
   color: string;
-  children: React.ReactNode;
-}) => (
-  <Section style={{ textAlign: "center", margin: "28px 0 0" }}>
+}) => {
+  if (!primary && !secondary) return null;
+  const filled = primary && (
     <Button
-      href={href}
-      style={{ ...styles.button, backgroundColor: color, color: readableOn(color) }}
+      href={primary.href}
+      style={{
+        ...styles.pill,
+        backgroundColor: color,
+        color: readableOn(color),
+        border: `1px solid ${color}`,
+      }}
     >
-      {children}
+      {primary.label}
     </Button>
-  </Section>
-);
-
-export const SecondaryLink = ({
-  href,
-  color,
-  children,
-}: {
-  href: string;
-  color: string;
-  children: React.ReactNode;
-}) => (
-  <Text style={{ textAlign: "center", margin: "14px 0 0", fontSize: "14px" }}>
-    <Link href={href} style={{ color: linkColor(color), fontWeight: 600, textDecoration: "none" }}>
-      {children}
-    </Link>
-  </Text>
-);
-
-/** Very light brand colours (e.g. pale yellow) would vanish as link text on white. */
-function linkColor(color: string): string {
-  return readableOn(color) === "#111111" ? "#111111" : color;
-}
+  );
+  const outline = secondary && (
+    <Button href={secondary.href} style={{ ...styles.pill, ...styles.pillOutline }}>
+      {secondary.label}
+    </Button>
+  );
+  return (
+    <Section style={{ marginTop: "28px" }}>
+      {filled && outline ? (
+        <Row>
+          <Column style={{ width: "58%", paddingRight: "6px" }}>{filled}</Column>
+          <Column style={{ width: "42%", paddingLeft: "6px" }}>{outline}</Column>
+        </Row>
+      ) : (
+        filled || outline
+      )}
+    </Section>
+  );
+};
 
 export const styles = {
-  body: { backgroundColor: "#f3f4f6", fontFamily: FONT, margin: 0, padding: "32px 0" },
-  outer: { maxWidth: "560px", width: "100%", padding: "0 12px" },
+  body: { backgroundColor: "#f4f4f5", fontFamily: FONT, margin: 0, padding: "40px 0" },
+  outer: { maxWidth: "520px", width: "100%", padding: "0 12px" },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: "16px",
-    overflow: "hidden",
-    border: "1px solid #e5e7eb",
+    borderRadius: "24px",
+    padding: "36px 36px 36px",
+    border: "1px solid #ececee",
   },
-  header: { padding: "32px 32px 28px" },
-  eyebrow: {
-    fontSize: "12px",
-    letterSpacing: "0.08em",
-    textTransform: "uppercase" as const,
-    fontWeight: 600,
-    margin: "0 0 10px",
-    opacity: 0.85,
-  },
-  title: {
-    fontSize: "26px",
-    lineHeight: "32px",
+  mark: {
+    width: "28px",
+    height: "28px",
+    lineHeight: "28px",
+    borderRadius: "8px",
+    textAlign: "center" as const,
+    fontSize: "14px",
     fontWeight: 700,
-    margin: 0,
-    letterSpacing: "-0.01em",
   },
-  subtitle: { fontSize: "15px", lineHeight: "22px", margin: "8px 0 0", opacity: 0.9 },
-  content: { padding: "28px 32px 32px" },
-  text: { fontSize: "15px", lineHeight: "24px", color: "#374151", margin: "0 0 12px" },
-  details: {
-    backgroundColor: "#f9fafb",
-    border: "1px solid #eef0f3",
-    borderRadius: "12px",
-    padding: "4px 20px",
-    marginTop: "20px",
+  brandName: { fontSize: "14px", fontWeight: 600, color: "#0a0a0a", margin: 0 },
+  title: {
+    fontSize: "32px",
+    lineHeight: "38px",
+    fontWeight: 700,
+    letterSpacing: "-0.03em",
+    color: "#0a0a0a",
+    margin: "32px 0 0",
   },
-  detailRowDivider: { borderBottom: "1px solid #eceef1" },
+  subtitle: { fontSize: "16px", lineHeight: "24px", color: "#71717a", margin: "10px 0 0" },
+  text: { fontSize: "15px", lineHeight: "24px", color: "#3f3f46", margin: "0 0 12px" },
+  detailRow: { borderTop: "1px solid #f0f0f2" },
   detailLabel: {
     fontSize: "13px",
-    color: "#6b7280",
-    padding: "12px 12px 12px 0",
-    width: "38%",
+    color: "#a1a1aa",
+    padding: "13px 12px 13px 0",
+    width: "34%",
     verticalAlign: "top" as const,
   },
   detailValue: {
     fontSize: "14px",
-    color: "#111827",
-    fontWeight: 600,
-    padding: "12px 0",
+    color: "#0a0a0a",
+    fontWeight: 500,
+    padding: "13px 0",
     textAlign: "right" as const,
     verticalAlign: "top" as const,
     wordBreak: "break-word" as const,
   },
-  button: {
+  pill: {
+    display: "block",
+    boxSizing: "border-box" as const,
+    width: "100%",
+    textAlign: "center" as const,
     fontSize: "15px",
     fontWeight: 600,
-    borderRadius: "10px",
-    padding: "14px 28px",
+    borderRadius: "999px",
+    padding: "14px 18px",
     textDecoration: "none",
-    display: "inline-block",
   },
-  qrBox: {
-    textAlign: "center" as const,
-    marginTop: "28px",
-    padding: "24px 16px 20px",
-    border: "1px dashed #d1d5db",
-    borderRadius: "12px",
-  },
-  qrCaption: { fontSize: "13px", color: "#6b7280", margin: "0 0 14px" },
-  code: {
-    fontSize: "13px",
-    color: "#111827",
-    fontFamily: "'SFMono-Regular', Menlo, Consolas, monospace",
-    letterSpacing: "0.06em",
-    margin: "12px 0 0",
-  },
-  footerWrap: { padding: "20px 24px 0", textAlign: "center" as const },
-  footer: { fontSize: "12px", lineHeight: "18px", color: "#9ca3af", margin: "0 0 4px" },
+  pillOutline: { backgroundColor: "#ffffff", color: "#0a0a0a", border: "1px solid #e4e4e7" },
+  footerWrap: { padding: "24px 24px 0", textAlign: "center" as const },
+  footer: { fontSize: "12px", lineHeight: "18px", color: "#a1a1aa", margin: "0 0 4px" },
 };

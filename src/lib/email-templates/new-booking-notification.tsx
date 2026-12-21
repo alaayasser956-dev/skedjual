@@ -1,7 +1,7 @@
 import React from "react";
-import { Link, Text } from "@react-email/components";
+import { Section, Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
-import { DetailList, EmailShell, PrimaryButton, safeColor, styles } from "./_layout";
+import { ActionRow, DetailList, EmailShell, safeColor, styles } from "./_layout";
 
 interface Props {
   businessName?: string;
@@ -40,84 +40,45 @@ const Email = ({
     <EmailShell
       preview={`${updated ? "Booking updated" : "New booking"}: ${who}${when ? `, ${when}` : ""}`}
       brandColor={color}
-      eyebrow={businessName}
-      title={updated ? "Booking updated" : "New booking"}
-      subtitle={`${who} · ${serviceName}`}
+      businessName={businessName}
+      title={updated ? "Booking updated." : "New booking."}
+      subtitle={
+        updated
+          ? `${who}'s ${serviceName} booking changed${when ? `. It's now ${when}` : ""}.`
+          : `${who} booked ${serviceName}${when ? ` for ${when}` : ""}.`
+      }
       footer={
         <Text style={styles.footer}>
           You're getting booking notifications for {businessName} from Skedjual.
         </Text>
       }
     >
-      <Text style={styles.text}>
-        {updated ? (
-          <>
-            <strong>{who}</strong> has a booking that was changed. Here are the latest details.
-          </>
-        ) : (
-          <>
-            <strong>{who}</strong> just booked <strong>{serviceName}</strong>
-            {when ? <> for {when}</> : null}.
-          </>
-        )}
-      </Text>
-
       <DetailList
         items={[
-          ["Service", serviceName],
-          ["Date", dateText],
-          ["Time", timeText],
           ["Client", customerName || "—"],
           ["Email", customerEmail || "—"],
           ["Phone", customerPhone],
+          ["Service", serviceName],
+          ["Date", dateText],
+          ["Time", timeText],
           ["Booking code", bookingCode],
         ]}
       />
 
       {notes && (
-        <>
-          <Text
-            style={{
-              ...styles.qrCaption,
-              margin: "24px 0 6px",
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              fontSize: "12px",
-              fontWeight: 600,
-            }}
-          >
-            Notes from the client
-          </Text>
-          <Text
-            style={{
-              ...styles.text,
-              backgroundColor: "#f9fafb",
-              borderLeft: `3px solid ${color}`,
-              padding: "12px 16px",
-              borderRadius: "6px",
-              whiteSpace: "pre-wrap",
-            }}
-          >
-            {notes}
-          </Text>
-        </>
+        <Section style={notesBox}>
+          <Text style={notesLabel}>Client note</Text>
+          <Text style={notesText}>{notes}</Text>
+        </Section>
       )}
 
-      {dashboardUrl && (
-        <PrimaryButton href={dashboardUrl} color={color}>
-          Open in dashboard
-        </PrimaryButton>
-      )}
-      {customerEmail && (
-        <Text
-          style={{ textAlign: "center", margin: "14px 0 0", fontSize: "14px", color: "#6b7280" }}
-        >
-          or{" "}
-          <Link href={`mailto:${customerEmail}`} style={{ color: "#374151", fontWeight: 600 }}>
-            email {customerName || "the client"}
-          </Link>
-        </Text>
-      )}
+      <ActionRow
+        color={color}
+        primary={dashboardUrl ? { href: dashboardUrl, label: "Open dashboard" } : undefined}
+        secondary={
+          customerEmail ? { href: `mailto:${customerEmail}`, label: "Email client" } : undefined
+        }
+      />
     </EmailShell>
   );
 };
@@ -138,6 +99,28 @@ export const template = {
     bookingCode: "BK-A1B2C",
     notes: "First time here, please allow a few extra minutes.",
     dashboardUrl: "https://skedjual.com/dashboard/bookings",
-    brandColor: "#4f46e5",
+    brandColor: "#0a0a0a",
   },
 } satisfies TemplateEntry;
+
+const notesBox = {
+  backgroundColor: "#f4f4f5",
+  borderRadius: "14px",
+  padding: "14px 18px",
+  marginTop: "20px",
+};
+const notesLabel = {
+  fontSize: "11px",
+  letterSpacing: "0.1em",
+  textTransform: "uppercase" as const,
+  color: "#71717a",
+  fontWeight: 600,
+  margin: "0 0 4px",
+};
+const notesText = {
+  fontSize: "14px",
+  lineHeight: "22px",
+  color: "#27272a",
+  margin: 0,
+  whiteSpace: "pre-wrap" as const,
+};

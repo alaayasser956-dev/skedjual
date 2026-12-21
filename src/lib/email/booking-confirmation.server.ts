@@ -20,7 +20,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("business_name, brand_color, email, location_address, google_maps_url, features")
+    .select("business_name, brand_color, email, location_address, google_maps_url, features, timezone")
     .eq("id", booking.user_id)
     .maybeSingle();
 
@@ -60,12 +60,18 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     "https://skedjual.com";
 
   const start = new Date(booking.starts_at);
+  // Workers run in UTC; show the time in the business's own zone.
+  const timeZone = profile?.timezone || "Africa/Cairo";
   const dateText = start.toLocaleDateString("en-US", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric",
+    weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone,
   });
   const timeText = start.toLocaleTimeString("en-US", {
-    hour: "numeric", minute: "2-digit",
+    hour: "numeric", minute: "2-digit", timeZone,
   });
+
+  const monthShort = start.toLocaleDateString("en-US", { month: "short", timeZone });
+  const dayNumber = start.toLocaleDateString("en-US", { day: "numeric", timeZone });
+  const weekdayShort = start.toLocaleDateString("en-US", { weekday: "short", timeZone });
 
   const ticketUrl = `${origin}/ticket?b=${booking.id}&t=${booking.confirmation_token ?? ""}`;
   const qrImageUrl = `${origin}/api/public/qr/${booking.id}?t=${booking.confirmation_token ?? ""}`;
@@ -79,6 +85,9 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       customerName: booking.customer_name,
       serviceName: service?.name || "your appointment",
       dateText,
+      monthShort,
+      dayNumber,
+      weekdayShort,
       timeText: service?.has_time === false ? "" : timeText,
       durationMinutes: service?.has_duration === false ? undefined : booking.duration_minutes,
       bookingCode: booking.booking_code,
