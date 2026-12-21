@@ -1,8 +1,7 @@
 import React from "react";
-import {
-  Body, Container, Head, Heading, Hr, Html, Preview, Section, Text,
-} from "@react-email/components";
+import { Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
+import { ActionRow, DetailList, EmailShell, safeColor, styles } from "./_layout";
 
 interface Props {
   businessName?: string;
@@ -33,53 +32,47 @@ const Email = ({
   bookingCode,
   cancelledBy = "the client",
   dashboardUrl,
-  brandColor = "#111111",
-}: Props) => (
-  <Html lang="en" dir="ltr">
-    <Head />
-    <Preview>Booking cancelled{customerName ? ` — ${customerName}` : ""}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={{ ...h1, color: brandColor }}>Booking cancelled</Heading>
-        <Text style={text}>
-          A booking on <strong>{businessName}</strong> was cancelled by {cancelledBy}.
+  brandColor,
+}: Props) => {
+  const color = safeColor(brandColor);
+  const who = customerName || "A client";
+  const when = [dateText, timeText].filter(Boolean).join(" at ");
+  return (
+    <EmailShell
+      preview={`Cancelled: ${who}${when ? `, ${when}` : ""}`}
+      brandColor={color}
+      businessName={businessName}
+      title="Booking cancelled."
+      subtitle={`${who}'s ${serviceName}${when ? ` on ${when}` : ""} was cancelled by ${cancelledBy}. The slot is free again.`}
+      footer={
+        <Text style={styles.footer}>
+          You're getting booking notifications for {businessName} from Skedjual.
         </Text>
-
-        <Section style={card}>
-          <Row label="Client" value={customerName || "—"} />
-          <Row label="Email" value={customerEmail || "—"} />
-          {customerPhone && <Row label="Phone" value={customerPhone} />}
-          <Row label="Service" value={serviceName} />
-          {staffName && <Row label="With" value={staffName} />}
-          {locationName && <Row label="Location" value={locationName} />}
-          {dateText && <Row label="Date" value={dateText} />}
-          {timeText && <Row label="Time" value={timeText} />}
-          {bookingCode && <Row label="Booking code" value={bookingCode} />}
-        </Section>
-
-        {dashboardUrl && (
-          <Text style={{ ...text, textAlign: "center", marginTop: "20px" }}>
-            <a href={dashboardUrl} style={{ color: brandColor, fontWeight: 600 }}>
-              Open dashboard →
-            </a>
-          </Text>
-        )}
-
-        <Hr style={hr} />
-        <Text style={footer}>
-          This slot is now free again on {businessName}.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <Section style={row}>
-    <Text style={rowLabel}>{label}</Text>
-    <Text style={rowValue}>{value}</Text>
-  </Section>
-);
+      }
+    >
+      <DetailList
+        items={[
+          ["Client", customerName || "—"],
+          ["Email", customerEmail || "—"],
+          ["Phone", customerPhone],
+          ["Service", serviceName],
+          ["With", staffName],
+          ["Location", locationName],
+          ["Date", dateText],
+          ["Time", timeText],
+          ["Booking code", bookingCode],
+        ]}
+      />
+      <ActionRow
+        color={color}
+        primary={dashboardUrl ? { href: dashboardUrl, label: "Open dashboard" } : undefined}
+        secondary={
+          customerEmail ? { href: `mailto:${customerEmail}`, label: "Email client" } : undefined
+        }
+      />
+    </EmailShell>
+  );
+};
 
 export const template = {
   component: Email,
@@ -98,16 +91,6 @@ export const template = {
     timeText: "2:30 PM",
     bookingCode: "BK-A1B2C",
     cancelledBy: "the client",
+    dashboardUrl: "https://skedjual.com/dashboard/bookings",
   },
 } satisfies TemplateEntry;
-
-const main = { backgroundColor: "#ffffff", fontFamily: "Arial, sans-serif" };
-const container = { padding: "24px", maxWidth: "560px" };
-const h1 = { fontSize: "24px", margin: "0 0 16px" };
-const text = { fontSize: "15px", lineHeight: "22px", color: "#222" };
-const card = { padding: "16px", border: "1px solid #eee", borderRadius: "8px", marginTop: "16px" };
-const row = { display: "flex", justifyContent: "space-between", padding: "6px 0" };
-const rowLabel = { fontSize: "13px", color: "#666", margin: 0 };
-const rowValue = { fontSize: "15px", color: "#111", margin: 0, fontWeight: 600 };
-const hr = { borderColor: "#eee", margin: "24px 0 12px" };
-const footer = { fontSize: "12px", color: "#888" };

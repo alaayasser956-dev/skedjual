@@ -1,8 +1,8 @@
 import React from "react";
-import {
-  Body, Container, Head, Heading, Hr, Html, Img, Preview, Section, Text,
-} from "@react-email/components";
+import { Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
+import { ActionRow, EmailShell, safeColor, styles } from "./_layout";
+import { Ticket } from "./ticket";
 
 interface Props {
   businessName?: string;
@@ -25,53 +25,39 @@ const Email = ({
   bookingCode,
   ticketUrl,
   qrImageUrl,
-  brandColor = "#111111",
-}: Props) => (
-  <Html lang="en" dir="ltr">
-    <Head />
-    <Preview>Reminder: {serviceName} with {businessName}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={{ ...h1, color: brandColor }}>Appointment reminder</Heading>
-        <Text style={text}>{customerName ? `Hi ${customerName},` : "Hi there,"}</Text>
-        <Text style={text}>
-          This is a friendly reminder of your upcoming appointment with{" "}
-          <strong>{businessName}</strong>.
-        </Text>
-
-        <Section style={card}>
-          <Row label="Service" value={serviceName} />
-          {dateText && <Row label="Date" value={dateText} />}
-          {timeText && <Row label="Time" value={timeText} />}
-          {bookingCode && <Row label="Booking code" value={bookingCode} />}
-        </Section>
-
-        {qrImageUrl && (
-          <Section style={{ textAlign: "center", marginTop: "24px" }}>
-            <Text style={{ ...text, marginBottom: "12px" }}>Show this QR code on arrival:</Text>
-            <Img src={qrImageUrl} alt="Booking QR code" width="220" height="220" style={qr} />
-          </Section>
-        )}
-
-        {ticketUrl && (
-          <Text style={{ ...text, textAlign: "center", marginTop: "16px" }}>
-            View your ticket: <a href={ticketUrl} style={{ color: brandColor }}>{ticketUrl}</a>
-          </Text>
-        )}
-
-        <Hr style={hr} />
-        <Text style={footer}>See you soon. Reply to this email if you need to reschedule.</Text>
-      </Container>
-    </Body>
-  </Html>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <Section style={row}>
-    <Text style={rowLabel}>{label}</Text>
-    <Text style={rowValue}>{value}</Text>
-  </Section>
-);
+  brandColor,
+}: Props) => {
+  const color = safeColor(brandColor);
+  const first = customerName?.trim().split(/\s+/)[0];
+  const when = [dateText, timeText].filter(Boolean).join(" at ");
+  return (
+    <EmailShell
+      preview={`Reminder: ${serviceName}${when ? `, ${when}` : ""} with ${businessName}`}
+      brandColor={color}
+      businessName={businessName}
+      title="See you soon."
+      subtitle={`${first ? `${first}, just` : "Just"} a reminder of your upcoming booking with ${businessName}.`}
+      footer={
+        <>
+          <Text style={styles.footer}>Can't make it? Reply to this email to reschedule.</Text>
+          <Text style={styles.footer}>Booked with Skedjual</Text>
+        </>
+      }
+    >
+      <Ticket
+        serviceName={serviceName}
+        dateText={dateText}
+        timeText={timeText}
+        bookingCode={bookingCode}
+        qrImageUrl={qrImageUrl}
+      />
+      <ActionRow
+        color={color}
+        primary={ticketUrl ? { href: ticketUrl, label: "View booking" } : undefined}
+      />
+    </EmailShell>
+  );
+};
 
 export const template = {
   component: Email,
@@ -79,23 +65,12 @@ export const template = {
     `Reminder: ${d?.serviceName ?? "your appointment"}${d?.timeText ? ` at ${d.timeText}` : ""}`,
   displayName: "Booking reminder",
   previewData: {
-    businessName: "Skedjual",
+    businessName: "Acme Salon",
     customerName: "Jane",
-    serviceName: "Haircut",
+    serviceName: "Haircut & Style",
     dateText: "Tuesday, June 10, 2026",
     timeText: "2:30 PM",
     bookingCode: "BK-A1B2C",
+    ticketUrl: "https://skedjual.com/ticket?b=example",
   },
 } satisfies TemplateEntry;
-
-const main = { backgroundColor: "#ffffff", fontFamily: "Arial, sans-serif" };
-const container = { padding: "24px", maxWidth: "560px" };
-const h1 = { fontSize: "24px", margin: "0 0 16px" };
-const text = { fontSize: "15px", lineHeight: "22px", color: "#222" };
-const card = { padding: "16px", border: "1px solid #eee", borderRadius: "8px", marginTop: "16px" };
-const row = { display: "flex", justifyContent: "space-between", padding: "6px 0" };
-const rowLabel = { fontSize: "13px", color: "#666", margin: 0 };
-const rowValue = { fontSize: "15px", color: "#111", margin: 0, fontWeight: 600 };
-const qr = { border: "1px solid #eee", borderRadius: "8px" };
-const hr = { borderColor: "#eee", margin: "24px 0 12px" };
-const footer = { fontSize: "12px", color: "#888" };

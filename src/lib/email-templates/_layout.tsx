@@ -19,7 +19,7 @@ import {
  */
 
 export const FONT =
-  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+  "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', Inter, Roboto, Arial, sans-serif";
 export const MONO = "'SF Mono', 'SFMono-Regular', Menlo, Consolas, monospace";
 
 /** Pick black or white text so it stays readable on any brand colour. */
@@ -232,3 +232,39 @@ export const styles = {
   footerWrap: { padding: "24px 24px 0", textAlign: "center" as const },
   footer: { fontSize: "12px", lineHeight: "18px", color: "#a1a1aa", margin: "0 0 4px" },
 };
+
+/** Soft grey box for free text the sender wrote (messages, notes). */
+export const NoteBox = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <Section
+    style={{
+      backgroundColor: "#f4f4f5",
+      borderRadius: "14px",
+      padding: "14px 18px",
+      marginTop: "20px",
+    }}
+  >
+    <Text
+      style={{
+        fontSize: "11px",
+        letterSpacing: "0.1em",
+        textTransform: "uppercase",
+        color: "#71717a",
+        fontWeight: 600,
+        margin: "0 0 4px",
+      }}
+    >
+      {label}
+    </Text>
+    <Text
+      style={{
+        fontSize: "14px",
+        lineHeight: "22px",
+        color: "#27272a",
+        margin: 0,
+        whiteSpace: "pre-wrap",
+      }}
+    >
+      {children}
+    </Text>
+  </Section>
+);

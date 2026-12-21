@@ -1,8 +1,8 @@
 import React from "react";
-import {
-  Body, Container, Head, Heading, Hr, Html, Preview, Section, Text,
-} from "@react-email/components";
+import { Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
+import { ActionRow, EmailShell, safeColor, styles } from "./_layout";
+import { Ticket } from "./ticket";
 
 interface Props {
   businessName?: string;
@@ -22,49 +22,41 @@ const Email = ({
   dateText = "",
   timeText = "",
   bookingCode,
-  brandColor = "#111111",
+  brandColor,
   rebookUrl,
-}: Props) => (
-  <Html lang="en" dir="ltr">
-    <Head />
-    <Preview>Your booking with {businessName} has been cancelled</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={{ ...h1, color: brandColor }}>Booking cancelled</Heading>
-        <Text style={text}>{customerName ? `Hi ${customerName},` : "Hi there,"}</Text>
-        <Text style={text}>
-          We're letting you know that your booking with{" "}
-          <strong>{businessName}</strong> has been cancelled.
-        </Text>
-
-        <Section style={card}>
-          <Row label="Service" value={serviceName} />
-          {dateText && <Row label="Date" value={dateText} />}
-          {timeText && <Row label="Time" value={timeText} />}
-          {bookingCode && <Row label="Booking code" value={bookingCode} />}
-        </Section>
-
-        {rebookUrl && (
-          <Text style={{ ...text, textAlign: "center", marginTop: "20px" }}>
-            Want to reschedule? <a href={rebookUrl} style={{ color: brandColor, fontWeight: 600 }}>Book a new time</a>
+}: Props) => {
+  const color = safeColor(brandColor);
+  const first = customerName?.trim().split(/\s+/)[0];
+  return (
+    <EmailShell
+      preview={`Your ${serviceName} booking with ${businessName} was cancelled`}
+      brandColor={color}
+      businessName={businessName}
+      title="Booking cancelled."
+      subtitle={`${first ? `${first}, your` : "Your"} booking with ${businessName} has been cancelled.${rebookUrl ? " You can pick a new time whenever you like." : ""}`}
+      footer={
+        <>
+          <Text style={styles.footer}>
+            Was this a mistake? Reply to this email and we'll sort it out.
           </Text>
-        )}
-
-        <Hr style={hr} />
-        <Text style={footer}>
-          If this was a mistake, reply to this email and we'll help sort it out.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <Section style={row}>
-    <Text style={rowLabel}>{label}</Text>
-    <Text style={rowValue}>{value}</Text>
-  </Section>
-);
+          <Text style={styles.footer}>Booked with Skedjual</Text>
+        </>
+      }
+    >
+      <Ticket
+        serviceName={serviceName}
+        dateText={dateText}
+        timeText={timeText}
+        bookingCode={bookingCode}
+        muted
+      />
+      <ActionRow
+        color={color}
+        primary={rebookUrl ? { href: rebookUrl, label: "Book a new time" } : undefined}
+      />
+    </EmailShell>
+  );
+};
 
 export const template = {
   component: Email,
@@ -72,22 +64,12 @@ export const template = {
     `Booking cancelled${d?.businessName ? ` — ${d.businessName}` : ""}`,
   displayName: "Booking cancellation",
   previewData: {
-    businessName: "Skedjual",
+    businessName: "Acme Salon",
     customerName: "Jane",
-    serviceName: "Haircut",
+    serviceName: "Haircut & Style",
     dateText: "Tuesday, June 10, 2026",
     timeText: "2:30 PM",
     bookingCode: "BK-A1B2C",
+    rebookUrl: "https://skedjual.com/book/acme",
   },
 } satisfies TemplateEntry;
-
-const main = { backgroundColor: "#ffffff", fontFamily: "Arial, sans-serif" };
-const container = { padding: "24px", maxWidth: "560px" };
-const h1 = { fontSize: "24px", margin: "0 0 16px" };
-const text = { fontSize: "15px", lineHeight: "22px", color: "#222" };
-const card = { padding: "16px", border: "1px solid #eee", borderRadius: "8px", marginTop: "16px" };
-const row = { display: "flex", justifyContent: "space-between", padding: "6px 0" };
-const rowLabel = { fontSize: "13px", color: "#666", margin: 0 };
-const rowValue = { fontSize: "15px", color: "#111", margin: 0, fontWeight: 600 };
-const hr = { borderColor: "#eee", margin: "24px 0 12px" };
-const footer = { fontSize: "12px", color: "#888" };
