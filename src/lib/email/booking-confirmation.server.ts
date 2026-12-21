@@ -87,6 +87,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       brandColor: profile?.brand_color || "#111111",
       locationAddress: bookingLocationLabel || profile?.location_address || "",
       googleMapsUrl: location?.maps_url || profile?.google_maps_url || "",
+      rescheduled,
     },
   });
 

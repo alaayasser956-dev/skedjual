@@ -1,8 +1,7 @@
 import React from "react";
-import {
-  Body, Container, Head, Heading, Hr, Html, Preview, Section, Text,
-} from "@react-email/components";
+import { Link, Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
+import { DetailList, EmailShell, PrimaryButton, safeColor, styles } from "./_layout";
 
 interface Props {
   businessName?: string;
@@ -30,53 +29,98 @@ const Email = ({
   bookingCode,
   notes,
   dashboardUrl,
-  brandColor = "#111111",
+  brandColor,
   updated = false,
-}: Props) => (
-  <Html lang="en" dir="ltr">
-    <Head />
-    <Preview>{updated ? "Booking updated" : "New booking"} — {customerName || "a client"}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={{ ...h1, color: brandColor }}>{updated ? "Booking updated" : "New booking"}</Heading>
-        <Text style={text}>
-          {updated ? "A booking was updated on " : "You just got a new booking on "}<strong>{businessName}</strong>.
+}: Props) => {
+  const color = safeColor(brandColor);
+  const when = [dateText, timeText].filter(Boolean).join(" at ");
+  const who = customerName || "A client";
+
+  return (
+    <EmailShell
+      preview={`${updated ? "Booking updated" : "New booking"}: ${who}${when ? `, ${when}` : ""}`}
+      brandColor={color}
+      eyebrow={businessName}
+      title={updated ? "Booking updated" : "New booking"}
+      subtitle={`${who} · ${serviceName}`}
+      footer={
+        <Text style={styles.footer}>
+          You're getting booking notifications for {businessName} from Skedjual.
         </Text>
-
-        <Section style={card}>
-          <Row label="Client" value={customerName || "—"} />
-          <Row label="Email" value={customerEmail || "—"} />
-          {customerPhone && <Row label="Phone" value={customerPhone} />}
-          <Row label="Service" value={serviceName} />
-          {dateText && <Row label="Date" value={dateText} />}
-          {timeText && <Row label="Time" value={timeText} />}
-          {bookingCode && <Row label="Booking code" value={bookingCode} />}
-          {notes && <Row label="Notes" value={notes} />}
-        </Section>
-
-        {dashboardUrl && (
-          <Text style={{ ...text, textAlign: "center", marginTop: "20px" }}>
-            <a href={dashboardUrl} style={{ color: brandColor, fontWeight: 600 }}>
-              Open dashboard →
-            </a>
-          </Text>
+      }
+    >
+      <Text style={styles.text}>
+        {updated ? (
+          <>
+            <strong>{who}</strong> has a booking that was changed. Here are the latest details.
+          </>
+        ) : (
+          <>
+            <strong>{who}</strong> just booked <strong>{serviceName}</strong>
+            {when ? <> for {when}</> : null}.
+          </>
         )}
+      </Text>
 
-        <Hr style={hr} />
-        <Text style={footer}>
-          You're receiving booking notifications for {businessName}.
+      <DetailList
+        items={[
+          ["Service", serviceName],
+          ["Date", dateText],
+          ["Time", timeText],
+          ["Client", customerName || "—"],
+          ["Email", customerEmail || "—"],
+          ["Phone", customerPhone],
+          ["Booking code", bookingCode],
+        ]}
+      />
+
+      {notes && (
+        <>
+          <Text
+            style={{
+              ...styles.qrCaption,
+              margin: "24px 0 6px",
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              fontSize: "12px",
+              fontWeight: 600,
+            }}
+          >
+            Notes from the client
+          </Text>
+          <Text
+            style={{
+              ...styles.text,
+              backgroundColor: "#f9fafb",
+              borderLeft: `3px solid ${color}`,
+              padding: "12px 16px",
+              borderRadius: "6px",
+              whiteSpace: "pre-wrap",
+            }}
+          >
+            {notes}
+          </Text>
+        </>
+      )}
+
+      {dashboardUrl && (
+        <PrimaryButton href={dashboardUrl} color={color}>
+          Open in dashboard
+        </PrimaryButton>
+      )}
+      {customerEmail && (
+        <Text
+          style={{ textAlign: "center", margin: "14px 0 0", fontSize: "14px", color: "#6b7280" }}
+        >
+          or{" "}
+          <Link href={`mailto:${customerEmail}`} style={{ color: "#374151", fontWeight: 600 }}>
+            email {customerName || "the client"}
+          </Link>
         </Text>
-      </Container>
-    </Body>
-  </Html>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <Section style={row}>
-    <Text style={rowLabel}>{label}</Text>
-    <Text style={rowValue}>{value}</Text>
-  </Section>
-);
+      )}
+    </EmailShell>
+  );
+};
 
 export const template = {
   component: Email,
@@ -92,16 +136,8 @@ export const template = {
     dateText: "Tuesday, June 10, 2026",
     timeText: "2:30 PM",
     bookingCode: "BK-A1B2C",
+    notes: "First time here, please allow a few extra minutes.",
+    dashboardUrl: "https://skedjual.com/dashboard/bookings",
+    brandColor: "#4f46e5",
   },
 } satisfies TemplateEntry;
-
-const main = { backgroundColor: "#ffffff", fontFamily: "Arial, sans-serif" };
-const container = { padding: "24px", maxWidth: "560px" };
-const h1 = { fontSize: "24px", margin: "0 0 16px" };
-const text = { fontSize: "15px", lineHeight: "22px", color: "#222" };
-const card = { padding: "16px", border: "1px solid #eee", borderRadius: "8px", marginTop: "16px" };
-const row = { display: "flex", justifyContent: "space-between", padding: "6px 0" };
-const rowLabel = { fontSize: "13px", color: "#666", margin: 0 };
-const rowValue = { fontSize: "15px", color: "#111", margin: 0, fontWeight: 600 };
-const hr = { borderColor: "#eee", margin: "24px 0 12px" };
-const footer = { fontSize: "12px", color: "#888" };
