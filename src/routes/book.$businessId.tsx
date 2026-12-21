@@ -421,7 +421,8 @@ function PublicBookingPage() {
     setConfirmToken(confirmationToken);
     setCancelled(false);
     setQrPayload(encodeBookingQR(bookingId, confirmationToken));
-    setTicketUrl(`${window.location.origin}/ticket?b=${bookingId}&t=${confirmationToken}`);
+    // The demo's sample bookings live only in this browser, so the real ticket page can't open them.
+    setTicketUrl(isDemoBookingPage() ? null : `${window.location.origin}/ticket?b=${bookingId}&t=${confirmationToken}`);
     setStep("done");
     // Fire-and-forget confirmation email (don't block UI)
     if (!isDemoBookingPage()) void import("@/lib/booking-emails.functions").then(({ sendBookingConfirmation }) =>
@@ -490,10 +491,21 @@ function PublicBookingPage() {
       ? visibleServices.filter((candidate) => candidate.category_id === selectedCategoryId)
       : visibleServices;
 
-  const firstAvailableDay = (hours: WorkingHours) => {
+  // First day in the 14-day window that is open and, for timed services, still has a start time
+  // left (so late in the day the page opens on tomorrow instead of an empty today).
+  const firstAvailableDay = (hours: WorkingHours, svc: Service) => {
     for (let offset = 0; offset < 14; offset += 1) {
       const date = addDays(startOfDay(nowIn(timeZone)), offset);
-      if (hours[date.getDay().toString()]?.enabled) return offset;
+      if (!hours[date.getDay().toString()]?.enabled) continue;
+      if (svc.has_time === false) return offset;
+      const slots = generateDaySlots(
+        date,
+        hours,
+        svc.slot_interval_minutes ?? profile.slot_interval_minutes,
+        svc.duration_minutes,
+        timeZone,
+      );
+      if (slots.length > 0) return offset;
     }
     return 0;
   };
@@ -750,7 +762,7 @@ function PublicBookingPage() {
                   setService(s);
                   setSelectedStaff(null);
                   const staff = (s.staff_members ?? []) as StaffMember[];
-                  setDay(firstAvailableDay(s.working_hours ?? DEFAULT_WORKING_HOURS));
+                  setDay(firstAvailableDay(s.working_hours ?? DEFAULT_WORKING_HOURS, s));
                   setSlot(s.has_schedule === false ? new Date() : null);
                   setStep(staff.length > 0 ? "staff" : s.has_schedule === false ? "details" : "slot");
                 }}
@@ -784,7 +796,7 @@ function PublicBookingPage() {
                   onClick={() => {
                     const staffHours = m.has_own_schedule && m.working_hours ? m.working_hours : service.working_hours;
                     setSelectedStaff(m);
-                    setDay(firstAvailableDay(staffHours));
+                    setDay(firstAvailableDay(staffHours ?? DEFAULT_WORKING_HOURS, service));
                     setSlot(service.has_schedule === false ? new Date() : null);
                     setStep(service.has_schedule === false ? "details" : "slot");
                   }}
