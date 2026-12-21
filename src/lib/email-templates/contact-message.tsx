@@ -1,6 +1,7 @@
 import React from "react";
-import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "@react-email/components";
+import { Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
+import { ActionRow, DetailList, EmailShell, NoteBox, styles } from "./_layout";
 
 interface Props {
   name?: string;
@@ -10,37 +11,31 @@ interface Props {
 }
 
 const Email = ({ name = "", email = "", subject = "", message = "" }: Props) => (
-  <Html lang="en" dir="ltr">
-    <Head />
-    <Preview>New contact message{name ? ` from ${name}` : ""}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>New contact message</Heading>
-        <Text style={text}>Someone just sent a message through the Skedjual contact form.</Text>
-
-        <Section style={card}>
-          <Row label="Name" value={name || "—"} />
-          <Row label="Email" value={email || "—"} />
-          <Row label="Subject" value={subject || "—"} />
-        </Section>
-
-        <Section style={{ marginTop: "16px" }}>
-          <Text style={rowLabel}>Message</Text>
-          <Text style={{ ...text, whiteSpace: "pre-wrap" }}>{message || "—"}</Text>
-        </Section>
-
-        <Hr style={hr} />
-        <Text style={footer}>Reply directly to {email || "the sender"} to respond.</Text>
-      </Container>
-    </Body>
-  </Html>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <Section style={row}>
-    <Text style={rowLabel}>{label}</Text>
-    <Text style={rowValue}>{value}</Text>
-  </Section>
+  <EmailShell
+    preview={`New message${name ? ` from ${name}` : ""}${subject ? `: ${subject}` : ""}`}
+    brandColor="#0a0a0a"
+    businessName="Skedjual"
+    title="New message."
+    subtitle={`${name || "Someone"} wrote in through the Skedjual contact form.`}
+    footer={
+      <Text style={styles.footer}>Reply to this email to answer {name || "them"} directly.</Text>
+    }
+  >
+    <DetailList
+      items={[
+        ["Name", name || "—"],
+        ["Email", email || "—"],
+        ["Subject", subject || "—"],
+      ]}
+    />
+    <NoteBox label="Message">{message || "—"}</NoteBox>
+    <ActionRow
+      color="#0a0a0a"
+      primary={
+        email ? { href: `mailto:${email}`, label: `Reply to ${name || "sender"}` } : undefined
+      }
+    />
+  </EmailShell>
 );
 
 export const template = {
@@ -56,14 +51,3 @@ export const template = {
     message: "Hi! I'd like to learn more about your plans.",
   },
 } satisfies TemplateEntry;
-
-const main = { backgroundColor: "#ffffff", fontFamily: "Arial, sans-serif" };
-const container = { padding: "24px", maxWidth: "560px" };
-const h1 = { fontSize: "24px", margin: "0 0 16px", color: "#111" };
-const text = { fontSize: "15px", lineHeight: "22px", color: "#222" };
-const card = { padding: "16px", border: "1px solid #eee", borderRadius: "8px", marginTop: "16px" };
-const row = { padding: "6px 0" };
-const rowLabel = { fontSize: "13px", color: "#666", margin: 0 };
-const rowValue = { fontSize: "15px", color: "#111", margin: 0, fontWeight: 600 };
-const hr = { borderColor: "#eee", margin: "24px 0 12px" };
-const footer = { fontSize: "12px", color: "#888" };
