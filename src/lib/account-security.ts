@@ -21,6 +21,10 @@ export function canSendAutomaticReminder(
   subscription: { tier: string; status: string; current_period_end: string | null } | undefined,
   now: number,
 ): boolean {
-  if (profile?.features?.["email_reminders_enabled"] === false) return false;
-  return hasReminderEntitlement(profile, subscription, now);
+  // Automatic reminders follow the account's "Email reminders" switch (admin
+  // or business settings), not the paid plan: any approved, active account
+  // gets them unless the switch is turned off.
+  void subscription; void now;
+  if (!profile || profile.approval_status !== "approved" || !profile.is_active) return false;
+  return profile.features?.["email_reminders_enabled"] !== false;
 }

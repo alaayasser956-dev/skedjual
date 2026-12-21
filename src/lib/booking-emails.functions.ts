@@ -77,7 +77,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("business_name, brand_color, approval_status, is_active")
+      .select("business_name, brand_color, approval_status, is_active, timezone")
       .eq("id", booking.user_id)
       .maybeSingle();
 
@@ -97,11 +97,13 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
     const start = new Date(booking.starts_at);
+    // Show the time in the business's own time zone (the server runs in UTC).
+    const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
     const dateText = start.toLocaleDateString("en-US", {
-      weekday: "long", year: "numeric", month: "long", day: "numeric",
+      timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
     });
     const timeText = start.toLocaleTimeString("en-US", {
-      hour: "numeric", minute: "2-digit",
+      timeZone, hour: "numeric", minute: "2-digit",
     });
 
     const result = await sendAppEmail({
@@ -181,11 +183,13 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
 
     const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
     const start = new Date(booking.starts_at);
+    // Show the time in the business's own time zone (the server runs in UTC).
+    const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
     const dateText = start.toLocaleDateString("en-US", {
-      weekday: "long", year: "numeric", month: "long", day: "numeric",
+      timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
     });
     const timeText = start.toLocaleTimeString("en-US", {
-      hour: "numeric", minute: "2-digit",
+      timeZone, hour: "numeric", minute: "2-digit",
     });
 
     const result = await sendAppEmail({
