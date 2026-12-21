@@ -1,14 +1,12 @@
-export type BookingTemplate = "classic" | "glass" | "editorial" | "aurora";
+export type BookingTemplate = "classic" | "prism";
 
 export const BOOKING_TEMPLATES: { id: BookingTemplate; name: string; hint: string }[] = [
   { id: "classic", name: "Classic", hint: "Simple cards on your theme's soft background." },
-  { id: "glass", name: "Glass Bento", hint: "Frosted glass panels, a soft glow in your brand color and springy cards." },
-  { id: "editorial", name: "Editorial", hint: "Airy and minimal: serif headings, thin lines and gentle fade-ins." },
-  { id: "aurora", name: "Aurora", hint: "A slowly drifting color glow behind rounded, friendly cards." },
+  { id: "prism", name: "Prism", hint: "Frosted glass on a soft glow in your brand color, with bouncy, playful taps. Made for phones." },
 ];
 
 export function parseBookingTemplate(value: unknown): BookingTemplate {
-  return value === "glass" || value === "editorial" || value === "aurora" ? value : "classic";
+  return value === "prism" ? value : "classic";
 }
 
 const HEX_RE = /^#([0-9a-f]{6})$/i;
