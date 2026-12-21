@@ -20,7 +20,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("business_name, brand_color, email, location_address, google_maps_url, features")
+    .select("business_name, brand_color, email, location_address, google_maps_url, features, timezone")
     .eq("id", booking.user_id)
     .maybeSingle();
 
@@ -60,11 +60,13 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     "https://skedjual.com";
 
   const start = new Date(booking.starts_at);
+  // Show the time in the business's own time zone (the server runs in UTC).
+  const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
   const dateText = start.toLocaleDateString("en-US", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric",
+    timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
   });
   const timeText = start.toLocaleTimeString("en-US", {
-    hour: "numeric", minute: "2-digit",
+    timeZone, hour: "numeric", minute: "2-digit",
   });
 
   const ticketUrl = `${origin}/ticket?b=${booking.id}&t=${booking.confirmation_token ?? ""}`;
