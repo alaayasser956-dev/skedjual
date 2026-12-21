@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Calendar, CheckCircle2, Clock, Users, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminOverview,
@@ -50,7 +51,7 @@ function AdminOverview() {
         supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "completed"),
         supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "cancelled"),
         supabase.from("services").select("*", { count: "exact", head: true }),
-        supabase.from("bookings").select("user_id"),
+        fetchAllRows((from, to) => supabase.from("bookings").select("user_id").order("id").range(from, to)),
       ]);
 
       const profileMap = new Map<string, { business_name: string | null; email: string }>();

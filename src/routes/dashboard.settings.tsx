@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Loader2, Upload, Image as ImageIcon, Sun, Moon, Globe, Link2, Hash, Bell, Palette, Laptop, LayoutTemplate } from "lucide-react";
+import { Loader2, Upload, Image as ImageIcon, Sun, Moon, Globe, Link2, Hash, Bell, Palette, Laptop, LayoutTemplate, Clock } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme, PALETTES } from "@/lib/theme-context";
@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CURRENCIES } from "@/lib/currency";
+import { DEFAULT_TIMEZONE } from "@/lib/availability";
 import { BookingTemplatePicker } from "@/components/booking/BookingTemplatePicker";
 import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
 
@@ -17,6 +18,34 @@ import { toast } from "sonner";
 import { TeamAccounts } from "@/components/TeamAccounts";
 import { ChangePassword } from "@/components/ChangePassword";
 import { EmployeesManager } from "@/components/EmployeesManager";
+
+/** Every time zone the browser knows, with the business's current one always included. */
+function timeZoneOptions(current: string): string[] {
+  let zones: string[] = [];
+  try {
+    zones = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    zones = [];
+  }
+  if (zones.length === 0) zones = [DEFAULT_TIMEZONE, "UTC"];
+  return zones.includes(current) ? zones : [current, ...zones];
+}
+
+/** "Africa/Cairo" -> "Cairo (Africa) · GMT+2" */
+function timeZoneOptionLabel(timeZone: string): string {
+  const parts = timeZone.split("/");
+  const city = (parts.pop() ?? timeZone).replace(/_/g, " ");
+  const region = parts.join(" / ").replace(/_/g, " ");
+  let offset = "";
+  try {
+    offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
+      .formatToParts(new Date())
+      .find((part) => part.type === "timeZoneName")?.value ?? "";
+  } catch {
+    offset = "";
+  }
+  return [region ? `${city} (${region})` : city, offset].filter(Boolean).join(" · ");
+}
 
 export const Route = createFileRoute("/dashboard/settings")({
   component: SettingsPage,
@@ -53,6 +82,7 @@ function SettingsPage() {
   const [businessName, setBusinessName] = useState("");
   const [fullName, setFullName] = useState("");
   const [currency, setCurrency] = useState("USD");
+  const [timeZone, setTimeZone] = useState(DEFAULT_TIMEZONE);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [existingSlug, setExistingSlug] = useState("");
   const [brandColor, setBrandColor] = useState<string>("#6366f1");
@@ -94,6 +124,7 @@ function SettingsPage() {
     hydratedFor.current = profile.id;
     setBusinessName(profile.business_name ?? "");
     setFullName(profile.full_name ?? "");
+    setTimeZone(profile.timezone?.trim() || DEFAULT_TIMEZONE);
     setLogoUrl(profile.logo_url);
     setExistingSlug(profile.slug ?? "");
     setBrandColor(profile.brand_color ?? "#6366f1");
@@ -155,6 +186,7 @@ function SettingsPage() {
         business_name: businessName || null,
         full_name: fullName || null,
         currency: chosenCurrency,
+        timezone: timeZone,
         logo_url: logoUrl,
         slug: normalizedSlug || null,
         brand_color: brandColor,
@@ -283,6 +315,21 @@ function SettingsPage() {
                 </Select>
                 <Switch checked={emailRemindersEnabled} onCheckedChange={setEmailRemindersEnabled} aria-label="Automatic email reminders" />
               </div>
+            </div>
+
+            <div className="grid gap-4 py-5 md:grid-cols-[180px_minmax(0,1fr)] md:items-center md:gap-8">
+              <div>
+                <p className="flex items-center gap-2 text-sm font-medium"><Clock className="h-4 w-4" /> Time zone</p>
+                <p className="mt-1 text-xs text-muted-foreground">Your booking page and emails show times in this zone.</p>
+              </div>
+              <Select value={timeZone} onValueChange={(v) => v && setTimeZone(v)}>
+                <SelectTrigger className="w-full sm:max-w-sm">
+                  <SelectValue>{timeZoneOptionLabel(timeZone)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {timeZoneOptions(timeZone).map((tz) => <SelectItem key={tz} value={tz}>{timeZoneOptionLabel(tz)}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid gap-4 py-5 md:grid-cols-[180px_minmax(0,1fr)] md:items-center md:gap-8">

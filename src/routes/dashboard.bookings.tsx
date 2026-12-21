@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Calendar as CalendarIcon, CheckCircle2, ExternalLink, Mail, MessageCircle, Pencil, Plus, QrCode, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,13 +93,14 @@ function BookingsPage() {
   const load = async () => {
     if (!user) return;
     setLoading(true);
-    let q = supabase
-      .from("bookings")
-      .select("id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, reminder_sent_at, reminder_confirmed_at, service_id, confirmation_token, image_url, booking_code, staff_id, staff_name, location_id")
-      .eq("user_id", bizId)
-      .order("starts_at", { ascending: false });
-    if (tab !== "all") q = q.eq("status", tab as "pending" | "confirmed" | "cancelled" | "completed");
-    const { data } = await q;
+    const { data } = await fetchAllRows((from, to) => {
+      let q = supabase
+        .from("bookings")
+        .select("id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, reminder_sent_at, reminder_confirmed_at, service_id, confirmation_token, image_url, booking_code, staff_id, staff_name, location_id")
+        .eq("user_id", bizId);
+      if (tab !== "all") q = q.eq("status", tab as "pending" | "confirmed" | "cancelled" | "completed");
+      return q.order("starts_at", { ascending: false }).order("id").range(from, to);
+    });
     setBookings((data ?? []) as unknown as Booking[]);
 
     const { data: svcs } = await supabase.from("services").select("id, name, duration_minutes, has_duration, has_time, staff_members, location_id, category_id").eq("user_id", bizId);
