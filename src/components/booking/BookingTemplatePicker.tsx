@@ -5,8 +5,8 @@ function Thumb({ id }: { id: BookingTemplate }) {
   if (id === "prism") {
     return (
       <div className="relative h-24 overflow-hidden rounded-md bg-background">
-        <div className="absolute -left-5 -top-7 h-20 w-20 rounded-full bg-primary/60 blur-xl" />
-        <div className="absolute -bottom-9 -right-3 h-20 w-20 rounded-full bg-sky-400/40 blur-xl" />
+        <div className="absolute -left-5 -top-7 h-20 w-20 rounded-full bg-foreground/25 blur-xl" />
+        <div className="absolute -bottom-9 -right-3 h-20 w-20 rounded-full bg-foreground/15 blur-xl" />
         <div className="relative m-2.5 rounded-2xl border border-white/30 bg-card/40 p-2 backdrop-blur-md">
           <div className="mb-1.5 flex items-center gap-1">
             <div className="h-3 w-3 rounded-full bg-gradient-primary" />
