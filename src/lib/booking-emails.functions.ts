@@ -68,7 +68,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const { data: booking } = await supabase
       .from("bookings")
-      .select("id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status")
+      .select("id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!booking || !booking.customer_email) return { sent: false, reason: "not_found" };
@@ -77,7 +77,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("business_name, brand_color, approval_status, is_active, timezone")
+      .select("business_name, email, brand_color, approval_status, is_active, timezone")
       .eq("id", booking.user_id)
       .maybeSingle();
 
@@ -106,19 +106,23 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       timeZone, hour: "numeric", minute: "2-digit",
     });
 
+    const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
+    const isLeadMeeting = (await findLeadMeetings(supabase, [booking])).has(booking.id);
+
     const result = await sendAppEmail({
       templateName: "booking-reminder",
       recipientEmail: booking.customer_email,
       idempotencyKey: `booking-reminder-${booking.id}-manual`,
       templateData: {
         businessName: profile?.business_name || "Skedjual",
+        businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
         customerName: booking.customer_name,
         serviceName: service?.name || "your appointment",
         dateText,
         timeText,
         bookingCode: booking.booking_code,
         ticketUrl: `${origin}/ticket?b=${booking.id}&t=${booking.confirmation_token ?? ""}`,
-        qrImageUrl: `${origin}/api/public/qr/${booking.id}?t=${booking.confirmation_token ?? ""}`,
+        qrImageUrl: isLeadMeeting ? undefined : `${origin}/api/public/qr/${booking.id}?t=${booking.confirmation_token ?? ""}`,
         brandColor: profile?.brand_color || "#111111",
       },
     });
@@ -153,7 +157,7 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
 
     const { data: booking } = await supabase
       .from("bookings")
-      .select("id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, status, location_id")
+      .select("id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, status, notes, location_id")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!booking) return { sent: false, reason: "not_found" };
@@ -171,7 +175,7 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("business_name, brand_color, slug")
+      .select("business_name, email, brand_color, slug, timezone")
       .eq("id", booking.user_id)
       .maybeSingle();
 
@@ -192,12 +196,16 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
       timeZone, hour: "numeric", minute: "2-digit",
     });
 
+    const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
+    const isLeadMeeting = (await findLeadMeetings(supabase, [booking])).has(booking.id);
+
     const result = await sendAppEmail({
       templateName: "booking-cancelled",
       recipientEmail: booking.customer_email,
       idempotencyKey: `booking-cancelled-${booking.id}`,
       templateData: {
         businessName: profile?.business_name || "Skedjual",
+        businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
         customerName: booking.customer_name,
         serviceName: service?.name || "your appointment",
         dateText,

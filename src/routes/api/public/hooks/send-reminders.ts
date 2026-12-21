@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         const { data: bookings, error } = await supabase
           .from("bookings")
           .select(
-            "id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, reminder_sent_at"
+            "id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes, reminder_sent_at"
           )
           .gte("starts_at", fromIso)
           .lt("starts_at", toIso)
@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         const [profileResult, serviceResult, subscriptionResult] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, business_name, brand_color, reminder_hours_before, features, approval_status, is_active, timezone")
+            .select("id, business_name, email, brand_color, reminder_hours_before, features, approval_status, is_active, timezone")
             .in("id", userIds),
           supabase.from("services").select("id, name").in("id", serviceIds as string[]),
           supabase.from("subscriptions").select("user_id, tier, status, current_period_end").in("user_id", userIds),
@@ -68,6 +68,9 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         const profileMap = new Map((profileResult.data ?? []).map((p) => [p.id, p]));
         const serviceMap = new Map((serviceResult.data ?? []).map((s) => [s.id, s]));
         const subscriptionMap = new Map((subscriptionResult.data ?? []).map((s) => [s.user_id, s]));
+
+        const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
+        const leadMeetings = await findLeadMeetings(supabase, bookings);
 
         const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
 
@@ -110,13 +113,14 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
             idempotencyKey: `booking-reminder-${b.id}`,
             templateData: {
               businessName: profile?.business_name || "Skedjual",
+              businessEmail: leadMeetings.has(b.id) ? undefined : profile?.email || undefined,
               customerName: b.customer_name,
               serviceName: service?.name || "your appointment",
               dateText,
               timeText,
               bookingCode: b.booking_code,
               ticketUrl: `${origin}/ticket?b=${b.id}&t=${b.confirmation_token ?? ""}`,
-              qrImageUrl: `${origin}/api/public/qr/${b.id}?t=${b.confirmation_token ?? ""}`,
+              qrImageUrl: leadMeetings.has(b.id) ? undefined : `${origin}/api/public/qr/${b.id}?t=${b.confirmation_token ?? ""}`,
               brandColor: profile?.brand_color || "#111111",
             },
           });

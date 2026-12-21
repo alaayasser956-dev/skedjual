@@ -25,3 +25,5 @@
 - The lead form is gated by admin-only `profiles.lead_form_enabled` (profile trigger); submissions are written only by `/api/public/leads` with the service role and emailed to recipients read from `lead_forms`, never from the request, because the form must not become an email relay or be self-enabled.
 
 - Reserve lead-form meetings and save their leads in one server-only database transaction with schedule checks and capacity locking, because retries must not create duplicate meetings or orphan leads.
+
+- Bookings reserved through the lead form (`findLeadMeetings`) never get a check-in QR code in emails, tickets or the dashboard; the ticket page reads its details from `/api/public/bookings/ticket` with the booking's secret token, and shares `getCancelState` with the cancel endpoint, because the page and the server must agree on when cancelling is allowed.

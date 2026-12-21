@@ -1,11 +1,12 @@
 import React from "react";
 import { Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
-import { ActionRow, EmailShell, safeColor, styles } from "./_layout";
+import { ActionRow, ContactLine, EmailShell, safeColor, styles } from "./_layout";
 import { Ticket } from "./ticket";
 
 interface Props {
   businessName?: string;
+  businessEmail?: string;
   customerName?: string;
   serviceName?: string;
   dateText?: string;
@@ -17,6 +18,7 @@ interface Props {
 
 const Email = ({
   businessName = "Skedjual",
+  businessEmail,
   customerName,
   serviceName = "your appointment",
   dateText = "",
@@ -36,9 +38,6 @@ const Email = ({
       subtitle={`${first ? `${first}, your` : "Your"} booking with ${businessName} has been cancelled.${rebookUrl ? " You can pick a new time whenever you like." : ""}`}
       footer={
         <>
-          <Text style={styles.footer}>
-            Was this a mistake? Reply to this email and we'll sort it out.
-          </Text>
           <Text style={styles.footer}>Booked with Skedjual</Text>
         </>
       }
@@ -54,6 +53,7 @@ const Email = ({
         color={color}
         primary={rebookUrl ? { href: rebookUrl, label: "Book a new time" } : undefined}
       />
+      <ContactLine businessName={businessName} email={businessEmail} />
     </EmailShell>
   );
 };
@@ -65,6 +65,7 @@ export const template = {
   displayName: "Booking cancellation",
   previewData: {
     businessName: "Acme Salon",
+    businessEmail: "hello@acmesalon.com",
     customerName: "Jane",
     serviceName: "Haircut & Style",
     dateText: "Tuesday, June 10, 2026",

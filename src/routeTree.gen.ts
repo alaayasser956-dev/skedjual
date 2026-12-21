@@ -44,6 +44,7 @@ import { Route as DashboardStudioCommissionsRouteImport } from './routes/dashboa
 import { Route as DashboardStudioPackagesRouteImport } from './routes/dashboard.studio.packages'
 import { Route as DashboardStudioSetupRouteImport } from './routes/dashboard.studio.setup'
 import { Route as ApiPublicBookingsCancelRouteImport } from './routes/api/public/bookings.cancel'
+import { Route as ApiPublicBookingsTicketRouteImport } from './routes/api/public/bookings.ticket'
 import { Route as ApiPublicHooksBrevoEventsRouteImport } from './routes/api/public/hooks/brevo-events'
 import { Route as ApiPublicHooksSendRemindersRouteImport } from './routes/api/public/hooks/send-reminders'
 import { Route as ApiPublicQrBookingIdRouteImport } from './routes/api/public/qr.$bookingId'
@@ -224,6 +225,11 @@ const ApiPublicBookingsCancelRoute = ApiPublicBookingsCancelRouteImport.update({
   path: '/api/public/bookings/cancel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBookingsTicketRoute = ApiPublicBookingsTicketRouteImport.update({
+  id: '/api/public/bookings/ticket',
+  path: '/api/public/bookings/ticket',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksBrevoEventsRoute =
   ApiPublicHooksBrevoEventsRouteImport.update({
     id: '/api/public/hooks/brevo-events',
@@ -278,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
+  '/api/public/bookings/ticket': typeof ApiPublicBookingsTicketRoute
   '/api/public/hooks/brevo-events': typeof ApiPublicHooksBrevoEventsRoute
   '/api/public/hooks/send-reminders': typeof ApiPublicHooksSendRemindersRoute
   '/api/public/qr/$bookingId': typeof ApiPublicQrBookingIdRoute
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
   '/dashboard/studio': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
+  '/api/public/bookings/ticket': typeof ApiPublicBookingsTicketRoute
   '/api/public/hooks/brevo-events': typeof ApiPublicHooksBrevoEventsRoute
   '/api/public/hooks/send-reminders': typeof ApiPublicHooksSendRemindersRoute
   '/api/public/qr/$bookingId': typeof ApiPublicQrBookingIdRoute
@@ -357,6 +365,7 @@ export interface FileRoutesById {
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
+  '/api/public/bookings/ticket': typeof ApiPublicBookingsTicketRoute
   '/api/public/hooks/brevo-events': typeof ApiPublicHooksBrevoEventsRoute
   '/api/public/hooks/send-reminders': typeof ApiPublicHooksSendRemindersRoute
   '/api/public/qr/$bookingId': typeof ApiPublicQrBookingIdRoute
@@ -399,6 +408,7 @@ export interface FileRouteTypes {
     | '/dashboard/studio/setup'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
+    | '/api/public/bookings/ticket'
     | '/api/public/hooks/brevo-events'
     | '/api/public/hooks/send-reminders'
     | '/api/public/qr/$bookingId'
@@ -437,6 +447,7 @@ export interface FileRouteTypes {
     | '/dashboard/studio/setup'
     | '/dashboard/studio'
     | '/api/public/bookings/cancel'
+    | '/api/public/bookings/ticket'
     | '/api/public/hooks/brevo-events'
     | '/api/public/hooks/send-reminders'
     | '/api/public/qr/$bookingId'
@@ -477,6 +488,7 @@ export interface FileRouteTypes {
     | '/dashboard/studio/setup'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
+    | '/api/public/bookings/ticket'
     | '/api/public/hooks/brevo-events'
     | '/api/public/hooks/send-reminders'
     | '/api/public/qr/$bookingId'
@@ -502,6 +514,7 @@ export interface RootRouteChildren {
   ApiPublicContactRoute: typeof ApiPublicContactRoute
   ApiPublicLeadsRoute: typeof ApiPublicLeadsRoute
   ApiPublicBookingsCancelRoute: typeof ApiPublicBookingsCancelRoute
+  ApiPublicBookingsTicketRoute: typeof ApiPublicBookingsTicketRoute
   ApiPublicHooksBrevoEventsRoute: typeof ApiPublicHooksBrevoEventsRoute
   ApiPublicHooksSendRemindersRoute: typeof ApiPublicHooksSendRemindersRoute
   ApiPublicQrBookingIdRoute: typeof ApiPublicQrBookingIdRoute
@@ -754,6 +767,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBookingsCancelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/bookings/ticket': {
+      id: '/api/public/bookings/ticket'
+      path: '/api/public/bookings/ticket'
+      fullPath: '/api/public/bookings/ticket'
+      preLoaderRoute: typeof ApiPublicBookingsTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/brevo-events': {
       id: '/api/public/hooks/brevo-events'
       path: '/api/public/hooks/brevo-events'
@@ -848,6 +868,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicContactRoute: ApiPublicContactRoute,
   ApiPublicLeadsRoute: ApiPublicLeadsRoute,
   ApiPublicBookingsCancelRoute: ApiPublicBookingsCancelRoute,
+  ApiPublicBookingsTicketRoute: ApiPublicBookingsTicketRoute,
   ApiPublicHooksBrevoEventsRoute: ApiPublicHooksBrevoEventsRoute,
   ApiPublicHooksSendRemindersRoute: ApiPublicHooksSendRemindersRoute,
   ApiPublicQrBookingIdRoute: ApiPublicQrBookingIdRoute,

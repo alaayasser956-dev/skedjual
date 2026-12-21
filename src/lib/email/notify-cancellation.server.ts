@@ -23,7 +23,7 @@ export async function notifyBookingCancelled(
     const [{ data: profile }, { data: service }] = await Promise.all([
       supabase
         .from("profiles")
-        .select("business_name, brand_color, email")
+        .select("business_name, brand_color, email, timezone")
         .eq("id", booking.user_id)
         .maybeSingle(),
       booking.service_id
@@ -47,11 +47,13 @@ export async function notifyBookingCancelled(
 
     const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
     const start = new Date(booking.starts_at);
+    // Show the time in the business's own time zone (the server runs in UTC).
+    const timeZone = profile?.timezone || "Africa/Cairo";
     const dateText = start.toLocaleDateString("en-US", {
-      weekday: "long", year: "numeric", month: "long", day: "numeric",
+      timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
     });
     const timeText = start.toLocaleTimeString("en-US", {
-      hour: "numeric", minute: "2-digit",
+      timeZone, hour: "numeric", minute: "2-digit",
     });
 
     const templateData = {
