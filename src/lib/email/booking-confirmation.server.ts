@@ -69,6 +69,10 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     timeZone, hour: "numeric", minute: "2-digit",
   });
 
+  const monthShort = start.toLocaleDateString("en-US", { month: "short", timeZone });
+  const dayNumber = start.toLocaleDateString("en-US", { day: "numeric", timeZone });
+  const weekdayShort = start.toLocaleDateString("en-US", { weekday: "short", timeZone });
+
   const ticketUrl = `${origin}/ticket?b=${booking.id}&t=${booking.confirmation_token ?? ""}`;
   const qrImageUrl = `${origin}/api/public/qr/${booking.id}?t=${booking.confirmation_token ?? ""}`;
 
@@ -81,6 +85,9 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       customerName: booking.customer_name,
       serviceName: service?.name || "your appointment",
       dateText,
+      monthShort,
+      dayNumber,
+      weekdayShort,
       timeText: service?.has_time === false ? "" : timeText,
       durationMinutes: service?.has_duration === false ? undefined : booking.duration_minutes,
       bookingCode: booking.booking_code,
@@ -89,6 +96,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       brandColor: profile?.brand_color || "#111111",
       locationAddress: bookingLocationLabel || profile?.location_address || "",
       googleMapsUrl: location?.maps_url || profile?.google_maps_url || "",
+      rescheduled,
     },
   });
 

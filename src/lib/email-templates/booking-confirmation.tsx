@@ -1,8 +1,7 @@
 import React from "react";
-import {
-  Body, Container, Head, Heading, Hr, Html, Img, Preview, Section, Text,
-} from "@react-email/components";
+import { Column, Img, Row, Section, Text } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
+import { ActionRow, EmailShell, MONO, safeColor, styles } from "./_layout";
 
 interface Props {
   businessName?: string;
@@ -10,6 +9,10 @@ interface Props {
   serviceName?: string;
   dateText?: string;
   timeText?: string;
+  /** e.g. "Jun", "10", "Tue" — drive the calendar tile; it falls back to dateText. */
+  monthShort?: string;
+  dayNumber?: string;
+  weekdayShort?: string;
   durationMinutes?: number;
   bookingCode?: string;
   ticketUrl?: string;
@@ -17,6 +20,7 @@ interface Props {
   brandColor?: string;
   locationAddress?: string;
   googleMapsUrl?: string;
+  rescheduled?: boolean;
 }
 
 const Email = ({
@@ -25,102 +29,200 @@ const Email = ({
   serviceName = "your appointment",
   dateText = "",
   timeText = "",
+  monthShort,
+  dayNumber,
+  weekdayShort,
   durationMinutes,
   bookingCode,
   ticketUrl,
   qrImageUrl,
-  brandColor = "#111111",
+  brandColor,
   locationAddress,
   googleMapsUrl,
-}: Props) => (
-  <Html lang="en" dir="ltr">
-    <Head />
-    <Preview>Your booking with {businessName} is confirmed</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={{ ...h1, color: brandColor }}>Booking confirmed</Heading>
-        <Text style={text}>
-          {customerName ? `Hi ${customerName},` : "Hi there,"}
-        </Text>
-        <Text style={text}>
-          Your booking with <strong>{businessName}</strong> is confirmed. Details are below.
-        </Text>
+  rescheduled = false,
+}: Props) => {
+  const color = safeColor(brandColor);
+  const when = [dateText, timeText].filter(Boolean).join(" at ");
+  const timeLine = [timeText, durationMinutes ? `${durationMinutes} min` : ""]
+    .filter(Boolean)
+    .join("  ·  ");
+  const hasTile = !!(monthShort && dayNumber);
+  const mapsHref =
+    googleMapsUrl ||
+    (locationAddress
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationAddress)}`
+      : "");
+  const first = customerName?.trim().split(/\s+/)[0];
 
-        <Section style={card}>
-          <Row label="Service" value={serviceName} />
-          {dateText && <Row label="Date" value={dateText} />}
-          {timeText && <Row label="Time" value={timeText} />}
-          {durationMinutes && <Row label="Duration" value={`${durationMinutes} minutes`} />}
-          {bookingCode && <Row label="Booking code" value={bookingCode} />}
-          {locationAddress && <Row label="Location" value={locationAddress} />}
-        </Section>
+  return (
+    <EmailShell
+      preview={`${rescheduled ? "New time" : "Confirmed"}: ${serviceName}${when ? `, ${when}` : ""}`}
+      brandColor={color}
+      businessName={businessName}
+      title={rescheduled ? "Your booking moved." : "You're booked."}
+      subtitle={
+        rescheduled
+          ? `${first ? `${first}, here` : "Here"} are your new details with ${businessName}.`
+          : `${first ? `${first}, your` : "Your"} spot with ${businessName} is confirmed. See you soon.`
+      }
+      footer={
+        <>
+          <Text style={styles.footer}>Need to change something? Just reply to this email.</Text>
+          <Text style={styles.footer}>Booked with Skedjual</Text>
+        </>
+      }
+    >
+      <Section style={ticket}>
+        <Row>
+          {hasTile && (
+            <Column style={{ width: "76px", verticalAlign: "top", padding: "24px 0 22px 24px" }}>
+              <div style={tile}>
+                <div style={tileMonth}>{monthShort}</div>
+                <div style={tileDay}>{dayNumber}</div>
+                {weekdayShort && <div style={tileWeekday}>{weekdayShort}</div>}
+              </div>
+            </Column>
+          )}
+          <Column
+            style={{
+              verticalAlign: "top",
+              padding: hasTile ? "24px 24px 22px 18px" : "24px 24px 22px",
+            }}
+          >
+            <Text style={tService}>{serviceName}</Text>
+            {!hasTile && dateText && <Text style={tLine}>{dateText}</Text>}
+            {timeLine && <Text style={tLine}>{timeLine}</Text>}
+            {locationAddress && <Text style={tMuted}>{locationAddress}</Text>}
+          </Column>
+        </Row>
 
-        {(googleMapsUrl || locationAddress) && (
-          <Section style={{ textAlign: "center", marginTop: "16px" }}>
-            <a
-              href={googleMapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationAddress || "")}`}
-              style={{ color: brandColor, fontSize: "14px", fontWeight: 600, textDecoration: "underline" }}
-            >
-              📍 Open in Google Maps
-            </a>
-          </Section>
+        {(bookingCode || qrImageUrl) && (
+          <>
+            <Row>
+              <Column style={{ padding: "0 24px" }}>
+                <div style={perforation} />
+              </Column>
+            </Row>
+            <Row>
+              <Column style={{ verticalAlign: "middle", padding: "20px 12px 24px 24px" }}>
+                {bookingCode && (
+                  <>
+                    <Text style={tLabel}>Booking code</Text>
+                    <Text style={tCode}>{bookingCode}</Text>
+                  </>
+                )}
+                {qrImageUrl && (
+                  <Text style={{ ...tMuted, marginTop: "10px" }}>Show this at check-in</Text>
+                )}
+              </Column>
+              {qrImageUrl && (
+                <Column
+                  style={{ width: "120px", verticalAlign: "middle", padding: "20px 24px 24px 0" }}
+                >
+                  <div style={qrFrame}>
+                    <Img
+                      src={qrImageUrl}
+                      alt="Booking QR code"
+                      width="96"
+                      height="96"
+                      style={{ display: "block" }}
+                    />
+                  </div>
+                </Column>
+              )}
+            </Row>
+          </>
         )}
+      </Section>
 
-        {qrImageUrl && (
-          <Section style={{ textAlign: "center", marginTop: "24px" }}>
-            <Text style={{ ...text, marginBottom: "12px" }}>
-              Show this QR code on arrival:
-            </Text>
-            <Img src={qrImageUrl} alt="Booking QR code" width="220" height="220" style={qr} />
-          </Section>
-        )}
-
-        {ticketUrl && (
-          <Text style={{ ...text, textAlign: "center", marginTop: "16px" }}>
-            View your ticket: <a href={ticketUrl} style={{ color: brandColor }}>{ticketUrl}</a>
-          </Text>
-        )}
-
-        <Hr style={hr} />
-        <Text style={footer}>
-          See you soon. If you need to make changes, reply to this email.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <Section style={row}>
-    <Text style={rowLabel}>{label}</Text>
-    <Text style={rowValue}>{value}</Text>
-  </Section>
-);
+      <ActionRow
+        color={color}
+        primary={ticketUrl ? { href: ticketUrl, label: "View booking" } : undefined}
+        secondary={mapsHref ? { href: mapsHref, label: "Directions" } : undefined}
+      />
+    </EmailShell>
+  );
+};
 
 export const template = {
   component: Email,
   subject: (d: Record<string, any>) =>
-    `Booking confirmed${d?.businessName ? ` — ${d.businessName}` : ""}`,
+    `${d?.rescheduled ? "Booking updated" : "Booking confirmed"}${d?.businessName ? ` — ${d.businessName}` : ""}`,
   displayName: "Booking confirmation",
   previewData: {
-    businessName: "Skedjual",
-    customerName: "Jane",
-    serviceName: "Haircut",
+    businessName: "Acme Salon",
+    customerName: "Jane Doe",
+    serviceName: "Haircut & Style",
     dateText: "Tuesday, June 10, 2026",
     timeText: "2:30 PM",
+    monthShort: "Jun",
+    dayNumber: "10",
+    weekdayShort: "Tue",
     durationMinutes: 45,
     bookingCode: "BK-A1B2C",
+    ticketUrl: "https://skedjual.com/ticket?b=example",
+    locationAddress: "Main branch, 12 Tahrir St, Cairo",
+    brandColor: "#0a0a0a",
   },
 } satisfies TemplateEntry;
 
-const main = { backgroundColor: "#ffffff", fontFamily: "Arial, sans-serif" };
-const container = { padding: "24px", maxWidth: "560px" };
-const h1 = { fontSize: "24px", margin: "0 0 16px" };
-const text = { fontSize: "15px", lineHeight: "22px", color: "#222" };
-const card = { padding: "16px", border: "1px solid #eee", borderRadius: "8px", marginTop: "16px" };
-const row = { display: "flex", justifyContent: "space-between", padding: "6px 0" };
-const rowLabel = { fontSize: "13px", color: "#666", margin: 0 };
-const rowValue = { fontSize: "15px", color: "#111", margin: 0, fontWeight: 600 };
-const qr = { border: "1px solid #eee", borderRadius: "8px" };
-const hr = { borderColor: "#eee", margin: "24px 0 12px" };
-const footer = { fontSize: "12px", color: "#888" };
+const ticket = {
+  backgroundColor: "#0a0a0a",
+  borderRadius: "20px",
+  marginTop: "32px",
+};
+const tile = {
+  backgroundColor: "#1f1f23",
+  borderRadius: "14px",
+  textAlign: "center" as const,
+  padding: "10px 0 9px",
+  width: "60px",
+};
+const tileMonth = {
+  fontSize: "11px",
+  fontWeight: 600,
+  letterSpacing: "0.1em",
+  textTransform: "uppercase" as const,
+  color: "#f87171",
+  lineHeight: "14px",
+};
+const tileDay = {
+  fontSize: "28px",
+  fontWeight: 700,
+  color: "#ffffff",
+  lineHeight: "32px",
+  letterSpacing: "-0.02em",
+};
+const tileWeekday = { fontSize: "11px", color: "#a1a1aa", lineHeight: "14px" };
+const tService = {
+  fontSize: "18px",
+  lineHeight: "24px",
+  fontWeight: 600,
+  color: "#ffffff",
+  margin: "2px 0 6px",
+  letterSpacing: "-0.01em",
+};
+const tLine = { fontSize: "15px", lineHeight: "22px", color: "#e4e4e7", margin: "0 0 4px" };
+const tMuted = { fontSize: "13px", lineHeight: "20px", color: "#a1a1aa", margin: "0" };
+const tLabel = {
+  fontSize: "11px",
+  letterSpacing: "0.1em",
+  textTransform: "uppercase" as const,
+  color: "#71717a",
+  margin: "0 0 4px",
+  fontWeight: 600,
+};
+const tCode = {
+  fontSize: "20px",
+  fontFamily: MONO,
+  color: "#ffffff",
+  letterSpacing: "0.06em",
+  margin: 0,
+};
+const perforation = {
+  borderTop: "1px dashed #3f3f46",
+  height: "1px",
+  lineHeight: "1px",
+  fontSize: "1px",
+};
+const qrFrame = { backgroundColor: "#ffffff", borderRadius: "12px", padding: "6px", width: "96px" };
