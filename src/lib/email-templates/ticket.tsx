@@ -60,7 +60,7 @@ export const Ticket = ({
         {hasTile && (
           <Column style={{ width: "76px", verticalAlign: "top", padding: "24px 0 22px 24px" }}>
             <div style={{ ...tile, backgroundColor: c.tileBg }}>
-              <div style={{ ...tileMonth, color: muted ? "#a1a1aa" : "#f87171" }}>{month}</div>
+              <div style={{ ...tileMonth, color: muted ? "#a1a1aa" : "#d4d4d8" }}>{month}</div>
               <div style={{ ...tileDay, color: c.strong, ...strike }}>{day}</div>
               {weekday && <div style={tileWeekday}>{weekday}</div>}
             </div>

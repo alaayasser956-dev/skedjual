@@ -3,11 +3,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 type Mode = "light" | "dark";
 export type Palette = "sunset" | "violet" | "graphite" | "forest";
 
+// Skedjual is black and white only (with a dark mode). The other palettes were removed.
 export const PALETTES: { id: Palette; name: string; description: string; swatch: string[] }[] = [
-  { id: "sunset",   name: "Sunset",   description: "Warm orange & amber",  swatch: ["#fff4e6", "#ffd9a8", "#ff9b3d", "#c2410c"] },
-  { id: "violet",   name: "Violet",   description: "Electric purple & cyan", swatch: ["#ede9fe", "#c4b5fd", "#7c3aed", "#22d3ee"] },
-  { id: "graphite", name: "Graphite", description: "Monochrome Apple",     swatch: ["#f5f5f7", "#d2d2d7", "#86868b", "#1d1d1f"] },
-  { id: "forest",   name: "Forest",   description: "Calm pine & moss",     swatch: ["#ecfdf5", "#a7f3d0", "#10b981", "#064e3b"] },
+  { id: "graphite", name: "Graphite", description: "Black and white", swatch: ["#f5f5f7", "#d2d2d7", "#86868b", "#1d1d1f"] },
 ];
 
 interface ThemeCtx {
@@ -23,9 +21,8 @@ const Ctx = createContext<ThemeCtx | undefined>(undefined);
 const MODE_KEY = "skedjual-theme";
 const PALETTE_KEY = "skedjual-palette";
 
-function applyPalette(root: HTMLElement, palette: Palette) {
-  if (palette === "sunset") root.removeAttribute("data-palette");
-  else root.setAttribute("data-palette", palette);
+function applyPalette(root: HTMLElement, _palette: Palette) {
+  root.setAttribute("data-palette", "graphite");
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -34,9 +31,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const storedMode = (typeof localStorage !== "undefined" && localStorage.getItem(MODE_KEY)) as Mode | null;
-    const storedPalette = (typeof localStorage !== "undefined" && localStorage.getItem(PALETTE_KEY)) as Palette | null;
     const initialMode: Mode = storedMode ?? "light";
-    const initialPalette: Palette = storedPalette ?? "graphite";
+    const initialPalette: Palette = "graphite";
+    try { localStorage.removeItem(PALETTE_KEY); } catch {}
     setThemeState(initialMode);
     setPaletteState(initialPalette);
     document.documentElement.classList.toggle("dark", initialMode === "dark");
@@ -49,10 +46,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(MODE_KEY, t); } catch {}
   };
 
-  const setPalette = (p: Palette) => {
-    setPaletteState(p);
-    applyPalette(document.documentElement, p);
-    try { localStorage.setItem(PALETTE_KEY, p); } catch {}
+  const setPalette = (_p: Palette) => {
+    setPaletteState("graphite");
+    applyPalette(document.documentElement, "graphite");
   };
 
   const toggle = () => setTheme(theme === "dark" ? "light" : "dark");

@@ -40,13 +40,9 @@ export function readableOn(hex: string): string {
   return lum > 0.4 ? "#0a0a0a" : "#ffffff";
 }
 
-export function safeColor(hex: string | undefined, fallback = "#0a0a0a"): string {
-  const v = hex?.trim();
-  return v && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)
-    ? v.startsWith("#")
-      ? v
-      : `#${v}`
-    : fallback;
+/** Skedjual emails are black and white only, so a business brand colour is ignored. */
+export function safeColor(_hex?: string, _fallback?: string): string {
+  return "#0a0a0a";
 }
 
 /** Light brand colours (pale yellow etc.) vanish as text on white; fall back to ink. */

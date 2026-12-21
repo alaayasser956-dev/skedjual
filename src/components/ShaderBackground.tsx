@@ -25,7 +25,7 @@ export function ShaderBackground({ forceDark, palette: paletteOverride }: { forc
   const { theme, palette: themePalette } = useTheme();
   const palette = paletteOverride ?? themePalette;
   const isDark = forceDark ?? theme === "dark";
-  const cfg = PALETTE_SHADER[palette];
+  const cfg = PALETTE_SHADER.graphite; // black and white only
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
   const [reduced, setReduced] = useState(false);

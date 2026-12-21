@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Loader2, Upload, Image as ImageIcon, Sun, Moon, Globe, Link2, Hash, Bell, Palette, Laptop, LayoutTemplate, Clock } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
-import { useTheme, PALETTES } from "@/lib/theme-context";
+import { useTheme } from "@/lib/theme-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -77,7 +77,7 @@ const BOOKING_THEMES: { id: BookingTheme; label: string; hint: string; icon: typ
 function SettingsPage() {
   const { user, profile, refreshProfile, businessId } = useAuth();
   const bizId = businessId ?? user?.id ?? "";
-  const { theme, setTheme, palette, setPalette } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   const [businessName, setBusinessName] = useState("");
   const [fullName, setFullName] = useState("");
@@ -85,7 +85,6 @@ function SettingsPage() {
   const [timeZone, setTimeZone] = useState(DEFAULT_TIMEZONE);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [existingSlug, setExistingSlug] = useState("");
-  const [brandColor, setBrandColor] = useState<string>("#6366f1");
   const [showBookingCodes, setShowBookingCodes] = useState(true);
   // Locations (address + Google Maps link) live per branch in the Services tab
 
@@ -127,7 +126,6 @@ function SettingsPage() {
     setTimeZone(profile.timezone?.trim() || DEFAULT_TIMEZONE);
     setLogoUrl(profile.logo_url);
     setExistingSlug(profile.slug ?? "");
-    setBrandColor(profile.brand_color ?? "#6366f1");
     setShowBookingCodes(profile.show_booking_codes ?? true);
     const p = profile as unknown as { reminder_hours_before?: number; booking_theme?: string; booking_template?: string };
     setBookingTemplate(parseBookingTemplate(p.booking_template));
@@ -189,7 +187,6 @@ function SettingsPage() {
         timezone: timeZone,
         logo_url: logoUrl,
         slug: normalizedSlug || null,
-        brand_color: brandColor,
         show_booking_codes: showBookingCodes,
         reminder_hours_before: reminderHoursBefore,
         booking_theme: bookingTheme,
@@ -392,22 +389,6 @@ function SettingsPage() {
                 <p className="mt-1 text-xs text-muted-foreground">Your workspace only.</p>
               </div>
               <div className="space-y-5">
-                <div>
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground">Color palette</Label>
-                  <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    {PALETTES.map((p) => {
-                      const active = palette === p.id;
-                      return (
-                        <button key={p.id} type="button" onClick={() => setPalette(p.id)} className={`rounded-lg border p-3 text-left transition-all ${active ? "border-primary ring-2 ring-primary/30 bg-primary/5" : "border-border hover:bg-secondary/40"}`}>
-                          <div className="mb-2 flex h-8 w-full overflow-hidden rounded-md">
-                            {p.swatch.map((c) => <div key={c} className="flex-1" style={{ backgroundColor: c }} />)}
-                          </div>
-                          <p className="text-sm font-medium">{p.name}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
                 <div>
                   <Label className="text-xs uppercase tracking-wide text-muted-foreground">Mode</Label>
                   <div className="mt-3 grid max-w-sm grid-cols-2 gap-3">
