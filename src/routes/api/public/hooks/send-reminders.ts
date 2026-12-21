@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         const [profileResult, serviceResult, subscriptionResult] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, business_name, brand_color, reminder_hours_before, features, approval_status, is_active")
+            .select("id, business_name, brand_color, reminder_hours_before, features, approval_status, is_active, timezone")
             .in("id", userIds),
           supabase.from("services").select("id, name").in("id", serviceIds as string[]),
           supabase.from("subscriptions").select("user_id, tier, status, current_period_end").in("user_id", userIds),
@@ -71,8 +71,10 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
 
         const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
 
-        // Cron runs every 15 min — use 20 min lookback to safely cover jitter without sending too early.
-        const TICK_LOOKBACK_MS = 20 * 60 * 1000;
+        // pg_cron calls this every 5 minutes. Send once the reminder time is at
+        // most 2 minutes away, so emails go out on time (never >2 min early,
+        // at most ~5 min late).
+        const TICK_LOOKBACK_MS = 2 * 60 * 1000;
 
         let sent = 0;
         let considered = 0;
@@ -93,11 +95,13 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
 
           const service = b.service_id ? serviceMap.get(b.service_id) : undefined;
           const start = new Date(b.starts_at);
+          // Show the time in the business's own time zone (the server runs in UTC).
+          const timeZone = profile?.timezone || "Africa/Cairo";
           const dateText = start.toLocaleDateString("en-US", {
-            weekday: "long", year: "numeric", month: "long", day: "numeric",
+            timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
           });
           const timeText = start.toLocaleTimeString("en-US", {
-            hour: "numeric", minute: "2-digit",
+            timeZone, hour: "numeric", minute: "2-digit",
           });
 
           const result = await sendAppEmail({

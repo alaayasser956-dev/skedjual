@@ -60,13 +60,13 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     "https://skedjual.com";
 
   const start = new Date(booking.starts_at);
-  // Workers run in UTC; show the time in the business's own zone.
-  const timeZone = profile?.timezone || "Africa/Cairo";
+  // Show the time in the business's own time zone (the server runs in UTC).
+  const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
   const dateText = start.toLocaleDateString("en-US", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone,
+    timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
   });
   const timeText = start.toLocaleTimeString("en-US", {
-    hour: "numeric", minute: "2-digit", timeZone,
+    timeZone, hour: "numeric", minute: "2-digit",
   });
 
   const monthShort = start.toLocaleDateString("en-US", { month: "short", timeZone });
