@@ -86,7 +86,10 @@ function AccountsPage() {
 
   const accessAccount = async (r: AccountRow) => {
     try {
-      const { tokenHash } = await adminImpersonateAccount({ data: { userId: r.id } });
+      const result: unknown = await adminImpersonateAccount({ data: { userId: r.id } });
+      if (result instanceof Response) throw new Error((await result.text()) || "Could not open account");
+      const { tokenHash } = result as { tokenHash?: string };
+      if (!tokenHash) throw new Error("Could not open account");
       await startImpersonation(tokenHash);
       window.location.href = "/dashboard";
     } catch (err) {
