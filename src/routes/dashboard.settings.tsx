@@ -149,6 +149,11 @@ function SettingsPage() {
       toast.error("Logo must be under 2MB");
       return;
     }
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"].includes(file.type)) {
+      toast.error("Please use a PNG, JPG, WebP, GIF or SVG image");
+      e.target.value = "";
+      return;
+    }
     setUploading(true);
     const ext = file.name.split(".").pop() ?? "png";
     const path = `${user.id}/logo-${Date.now()}.${ext}`;
@@ -159,8 +164,16 @@ function SettingsPage() {
     if (error) { setUploading(false); return toast.error(error.message); }
     const { data: pub } = supabase.storage.from("business-assets").getPublicUrl(path);
     setLogoUrl(pub.publicUrl);
+    // Save the logo right away so it isn't lost if the page is left without
+    // pressing "Save changes".
+    const { error: saveError } = await supabase
+      .from("profiles")
+      .update({ logo_url: pub.publicUrl } as never)
+      .eq("id", bizId);
     setUploading(false);
-    toast.success("Logo uploaded — don't forget to save");
+    if (saveError) return toast.error(`Logo uploaded but not saved: ${saveError.message}`);
+    toast.success("Logo updated");
+    await refreshProfile();
   };
 
   // The booking link always follows the business name automatically.
@@ -243,7 +256,7 @@ function SettingsPage() {
                         <label className="cursor-pointer">
                           {uploading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
                           {uploading ? "Uploading..." : "Upload logo"}
-                          <input type="file" accept="image/*" className="hidden" onChange={onUpload} />
+                          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" className="hidden" onChange={onUpload} />
                         </label>
                       </Button>
                       {logoUrl && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setLogoUrl(null)}>Remove</Button>}

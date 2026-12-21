@@ -10,7 +10,7 @@
 - Fetch public booking categories through the business-scoped database function and restrict asset listing to the caller's upload folder, because booking labels and linked photos must remain available without exposing full category or file inventories.
 
 - Require approved active business ownership before server-only team administration, deny browser membership writes, protect account status in database triggers, and enforce approval in service policies/public reads, because dashboard-only gates and caller-created memberships are bypassable.
-- Authenticate reminder cron with a database-held service-only credential and check active paid entitlement before delivery, because public project keys and browser controls cannot authorize paid jobs.
+- Authenticate reminder cron with a database-held service-only credential, and send automatic reminders to approved, active accounts whose email reminder switch is on (owner decision 2026-12-21: not plan-gated; manual reminders stay Pro), because public project keys and browser controls cannot authorize jobs.
 - Run the live demo on the real dashboard and booking screens through `src/lib/data-client.ts`, which swaps in the browser-only sample database in `src/lib/demo/`; wrap any new server action (email, logins) with `demoAware` and never add a demo path that writes to the real backend or sends messages, because visitors must see the identical dashboard without touching real records.
 
 - Public-facing email triggers must prove possession of the booking's secret confirmation token and a fresh booking; reschedule/cancel/reminder triggers use authenticated server functions with entitlement checks, because booking ids alone are guessable-by-leak and must not relay email.
