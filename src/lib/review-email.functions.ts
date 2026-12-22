@@ -23,6 +23,7 @@ export const sendReviewRequest = createServerFn({ method: "POST" })
       .maybeSingle();
     if (bErr || !booking) return { sent: false, reason: "not_found" };
     if (booking.user_id !== userId) return { sent: false, reason: "forbidden" };
+    if (!booking.customer_email) return { sent: false, reason: "no_customer_email" };
     if (booking.review_request_sent_at) return { sent: false, reason: "already_sent" };
     if (booking.status !== "completed") return { sent: false, reason: "not_completed" };
 

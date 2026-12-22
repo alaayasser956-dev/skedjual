@@ -75,7 +75,7 @@ function RootComponent() {
     <ThemeProvider>
       <AuthProvider>
         <Outlet />
-        <Toaster />
+        <Toaster mobileOffset={{ bottom: 88 }} />
       </AuthProvider>
     </ThemeProvider>
   );

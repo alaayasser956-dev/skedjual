@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
+import { MoreHorizontal,
   Users, Mail, Phone, Search, Calendar, ChevronDown, SlidersHorizontal, X,
   Send, MessageCircle, Upload, Hash, Wallet, ExternalLink, Download, Plus, Pencil, Trash2,
 } from "lucide-react";
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/currency";
 import { format } from "date-fns";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/clients")({
@@ -203,7 +204,7 @@ function ClientsPage() {
     for (const b of bookings) {
       const price = serviceById(b.service_id)?.price_cents ?? 0;
       const counts = b.status !== "cancelled";
-      const key = b.client_ref ?? byEmail.get(b.customer_email.toLowerCase().trim()) ?? `email:${b.customer_email.toLowerCase().trim()}`;
+      const key = b.client_ref ?? (b.customer_email ? byEmail.get(b.customer_email.toLowerCase().trim()) ?? `email:${b.customer_email.toLowerCase().trim()}` : `name:${b.customer_name.toLowerCase().trim()}`);
       const existing = map.get(key);
       if (existing) {
         if (existing.bookings.length === 0) { existing.lastVisit = b.starts_at; existing.firstVisit = b.starts_at; }
@@ -226,7 +227,7 @@ function ClientsPage() {
           totalSpendCents: counts ? price : 0,
           imported: false,
         });
-        byEmail.set(b.customer_email.toLowerCase().trim(), key);
+        if (b.customer_email) byEmail.set(b.customer_email.toLowerCase().trim(), key);
       }
     }
 
@@ -354,33 +355,36 @@ function ClientsPage() {
 
   return (
     <div>
-      <div className="mb-7 md:mb-10 grid grid-cols-1 gap-4">
+      <div className="mb-7 md:mb-10 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Clients</h1>
           <p className="text-sm text-muted-foreground mt-1">Everyone who's booked with you, and what they've booked.</p>
         </div>
-        <div className="grid grid-cols-2 sm:flex gap-2 lg:justify-end">
-          <Button onClick={openNewClient} className="rounded-xl">
+        <div className="flex gap-2">
+          <Button onClick={openNewClient} className="rounded-xl flex-1 sm:flex-none">
             <Plus className="h-4 w-4 mr-1.5" /> New client
           </Button>
-          <Button onClick={() => exportClientsCSV(clients, currency)} variant="outline" className="rounded-xl" disabled={clients.length === 0}>
-            <Download className="h-4 w-4 mr-1.5" /> Export CSV
-          </Button>
-          <Button onClick={() => setImportOpen(true)} variant="outline" className="rounded-xl">
-            <Upload className="h-4 w-4 mr-1.5" /> Import CSV
-          </Button>
-          {sendMessageEnabled && (
-            <Button onClick={() => setWaOpen(true)} variant="outline" className="rounded-xl" disabled={clients.length === 0}>
-              <MessageCircle className="h-4 w-4 mr-1.5" /> Send message
-            </Button>
+          {(sendEmailEnabled || sendMessageEnabled) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="rounded-xl flex-1 sm:flex-none" disabled={clients.length === 0}><Send className="h-4 w-4 mr-1.5" /> Message</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {sendEmailEnabled && <DropdownMenuItem onSelect={() => setOfferOpen(true)}><Mail className="mr-2 h-4 w-4" /> Send email</DropdownMenuItem>}
+                {sendMessageEnabled && <DropdownMenuItem onSelect={() => setWaOpen(true)}><MessageCircle className="mr-2 h-4 w-4" /> Send WhatsApp</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          {sendEmailEnabled && (
-            <Button onClick={() => setOfferOpen(true)} className="rounded-xl col-span-2 sm:col-span-1" disabled={clients.length === 0}>
-              <Send className="h-4 w-4 mr-1.5" /> Send email
-            </Button>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" className="rounded-xl shrink-0" aria-label="Import or export"><MoreHorizontal className="h-4 w-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" /> Import CSV</DropdownMenuItem>
+              <DropdownMenuItem disabled={clients.length === 0} onSelect={() => exportClientsCSV(clients, currency)}><Download className="mr-2 h-4 w-4" /> Export CSV</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-
       </div>
 
       {sendEmailEnabled && (
@@ -549,7 +553,7 @@ function ClientsPage() {
                 ) : <div className="pl-4 md:pl-5 w-4 md:w-5" />}
                 <button
                   onClick={() => setOpenClient(open ? null : c.key)}
-                  className="flex-1 min-w-0 text-left p-4 md:p-5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 md:gap-4 hover:bg-secondary/30 transition-colors"
+                  className="flex-1 min-w-0 text-left p-4 md:p-5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-3 md:gap-4 hover:bg-secondary/30 transition-colors"
                 >
                   <div className="h-11 w-11 rounded-full bg-gradient-primary flex items-center justify-center text-sm font-semibold text-primary-foreground shrink-0">
                     {c.name.split(" ").map((n) => n[0]).slice(0, 2).join("")}

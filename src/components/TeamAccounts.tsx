@@ -17,7 +17,7 @@ const teamUpdateMember = demoAware(realUpdateMember, demoActions.teamUpdate as n
 const teamDeleteMember = demoAware(realDeleteMember, demoActions.teamDelete as never);
 
 const SECTIONS: { key: keyof TeamPermissions; label: string }[] = [
-  { key: "overview", label: "Overview" },
+  { key: "overview", label: "Today" },
   { key: "bookings", label: "Bookings" },
   { key: "clients", label: "Clients" },
   { key: "services", label: "Locations & services" },

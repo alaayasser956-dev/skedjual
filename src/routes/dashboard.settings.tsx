@@ -47,6 +47,13 @@ function timeZoneOptionLabel(timeZone: string): string {
   return [region ? `${city} (${region})` : city, offset].filter(Boolean).join(" · ");
 }
 
+const SETTINGS_TABS = [
+  { id: "business", label: "Business" },
+  { id: "bookings", label: "Bookings" },
+  { id: "appearance", label: "Appearance" },
+  { id: "team", label: "Team & access" },
+] as const;
+
 export const Route = createFileRoute("/dashboard/settings")({
   component: SettingsPage,
   head: () => ({
@@ -75,6 +82,7 @@ const BOOKING_THEMES: { id: BookingTheme; label: string; hint: string; icon: typ
 
 
 function SettingsPage() {
+  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>("business");
   const { user, profile, refreshProfile, businessId } = useAuth();
   const bizId = businessId ?? user?.id ?? "";
   const { theme, setTheme } = useTheme();
@@ -230,7 +238,18 @@ function SettingsPage() {
         <p className="text-sm text-muted-foreground mt-1">Manage your business, bookings, team, and appearance.</p>
       </div>
 
+      <div role="tablist" aria-label="Settings" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        {SETTINGS_TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+            className={`h-10 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${tab === t.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary"}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab !== "team" ? (
       <form onSubmit={save} className="space-y-6">
+        {tab === "business" && (
         <section className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="border-b border-border bg-secondary/30 px-5 py-4 md:px-6">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Business information</h2>
@@ -283,7 +302,9 @@ function SettingsPage() {
             </div>
           </div>
         </section>
+        )}
 
+        {tab === "bookings" && (
         <section className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="border-b border-border bg-secondary/30 px-5 py-4 md:px-6">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Booking preferences</h2>
@@ -363,7 +384,9 @@ function SettingsPage() {
             </div>
           </div>
         </section>
+        )}
 
+        {tab === "appearance" && (
         <section className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="border-b border-border bg-secondary/30 px-5 py-4 md:px-6">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Appearance</h2>
@@ -417,6 +440,7 @@ function SettingsPage() {
             </div>
           </div>
         </section>
+        )}
 
         <div className="flex justify-end border-t border-border bg-background/90 py-3 xl:sticky xl:bottom-3 xl:z-10 xl:backdrop-blur-sm">
           <Button type="submit" disabled={saving} className="shadow-glow">
@@ -425,8 +449,8 @@ function SettingsPage() {
           </Button>
         </div>
       </form>
-
-      <div className="mt-10 space-y-8">
+      ) : (
+      <div className="space-y-8">
         <div>
           <h2 className="text-lg font-semibold">People & access</h2>
           <p className="mt-1 text-sm text-muted-foreground">Manage employees, account access, and your password.</p>
@@ -437,6 +461,7 @@ function SettingsPage() {
           <ChangePassword />
         </div>
       </div>
+      )}
     </div>
   );
 
