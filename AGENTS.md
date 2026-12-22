@@ -29,3 +29,6 @@
 - Bookings reserved through the lead form (`findLeadMeetings`) never get a check-in QR code in emails, tickets or the dashboard; the ticket page reads its details from `/api/public/bookings/ticket` with the booking's secret token, and shares `getCancelState` with the cancel endpoint, because the page and the server must agree on when cancelling is allowed.
 
 - Keep the service form (`src/components/ServiceForm.tsx`) short: name, price, duration, location, category, staff and an hours summary up front, everything else under "More options" with working defaults; new services start with the hours most used at that location (`startingHours`), because owners add services often and rarely need the rest.
+
+- The dashboard opens on Today (next client, bookings to confirm, today's appointments) with totals below; Bookings lists through `listBookings` in `src/lib/booking-list.ts`, shows one main action per booking with the rest in a menu, and asks before cancelling, because cancelling emails the client.
+- A manual booking may have no email: store `customer_email` as an empty string and set `client_ref` before inserting (`findClient` in `src/components/BookingForm.tsx`), because the database trigger would otherwise match every blank email to one client. Never send to or group by a blank email.

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -11,23 +11,16 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/lib/data-client";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { format, isToday, isTomorrow, subDays, startOfDay } from "date-fns";
+import { addMinutes, differenceInMinutes, endOfDay, format, isToday, isTomorrow, subDays, startOfDay } from "date-fns";
+import { BookingStatusBadge } from "@/components/BookingStatusBadge";
+import { useBookingStatus } from "@/lib/use-booking-status";
 import { formatMoney } from "@/lib/currency";
 
 export const Route = createFileRoute("/dashboard/")({
@@ -38,6 +31,10 @@ interface BookingRow {
   id: string;
   customer_name: string;
   customer_email: string;
+  customer_phone: string | null;
+  client_ref: string | null;
+  staff_name: string | null;
+  duration_minutes: number;
   starts_at: string;
   status: string;
   service_id: string | null;
@@ -49,22 +46,34 @@ interface ServiceRow {
   id: string;
   name: string;
   price_cents: number;
+  has_time?: boolean;
   location_id?: string | null;
 }
 
 interface LocationRow { id: string; name: string }
 
 
-function formatWhen(iso: string) {
+function formatWhen(iso: string, hasTime = true) {
   const d = new Date(iso);
-  if (isToday(d)) return `Today · ${format(d, "h:mm a")}`;
-  if (isTomorrow(d)) return `Tomorrow · ${format(d, "h:mm a")}`;
-  return format(d, "MMM d · h:mm a");
+  const day = isToday(d) ? "Today" : isTomorrow(d) ? "Tomorrow" : format(d, "EEE, MMM d");
+  return hasTime ? `${day} · ${format(d, "h:mm a")}` : day;
 }
 
+/** "in 25 min", "in 3 h", or nothing when it is more than a day away. */
+function startsIn(iso: string, now: Date) {
+  const min = differenceInMinutes(new Date(iso), now);
+  if (min < 0) return "Now";
+  if (min < 1) return "Starting now";
+  if (min < 60) return `In ${min} min`;
+  return min < 24 * 60 ? `In ${Math.floor(min / 60)} h${min % 60 && min < 180 ? ` ${min % 60} min` : ""}` : null;
+}
 
 function DashboardOverview() {
-  const { user, profile, businessId } = useAuth();
+  const { user, profile, businessId, permissions } = useAuth();
+  const canManage = profile?.features?.bookings_enabled !== false && permissions.bookings !== false;
+  const saveStatus = useBookingStatus();
+  const [now, setNow] = useState(() => new Date());
+  const [chart, setChart] = useState<"revenue" | "bookings">("revenue");
   const bizId = businessId ?? user?.id ?? "";
   const currency = profile?.currency ?? "USD";
   const [rawBookings, setAllBookings] = useState<BookingRow[]>([]);
@@ -74,14 +83,12 @@ function DashboardOverview() {
   const multiLocation = profile?.features?.multi_location_enabled !== false;
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!user) return;
-    (async () => {
+  const load = async () => {
       const [{ data: bookings }, { data: svcs }, { data: locs }] = await Promise.all([
         fetchAllRows((from, to) =>
           supabase
             .from("bookings")
-            .select("id, customer_name, customer_email, starts_at, status, service_id, location_id, created_at")
+            .select("id, customer_name, customer_email, customer_phone, client_ref, staff_name, duration_minutes, starts_at, status, service_id, location_id, created_at")
             .eq("user_id", bizId)
             .order("starts_at", { ascending: false })
             .order("id")
@@ -89,7 +96,7 @@ function DashboardOverview() {
         ),
         supabase
           .from("services")
-          .select("id, name, price_cents, location_id")
+          .select("id, name, price_cents, location_id, has_time")
           .eq("user_id", bizId),
         supabase.from("locations").select("id, name").eq("user_id", bizId).order("name"),
       ]);
@@ -97,8 +104,21 @@ function DashboardOverview() {
       setServices((svcs ?? []) as unknown as ServiceRow[]);
       setLocations((locs ?? []) as unknown as LocationRow[]);
       setLoading(false);
-    })();
+  };
+  useEffect(() => {
+    if (!user) return;
+    void load();
+    const clock = window.setInterval(() => setNow(new Date()), 60_000);
+    // Coming back to the tab brings in bookings made meanwhile.
+    const onVisible = () => { if (document.visibilityState === "visible") { setNow(new Date()); void load(); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearInterval(clock); document.removeEventListener("visibilitychange", onVisible); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bizId]);
+
+  const changeStatus = async (b: BookingRow, status: "confirmed" | "completed") => {
+    if (await saveStatus(b.id, status)) setAllBookings((list) => list.map((x) => (x.id === b.id ? { ...x, status } : x)));
+  };
 
   const serviceMap = useMemo(() => {
     const m = new Map<string, ServiceRow>();
@@ -127,7 +147,7 @@ function DashboardOverview() {
     const thisMonth = allBookings.filter((b) => new Date(b.created_at) >= monthStart);
     const revenueMonth = thisMonth.reduce((sum, b) => sum + earned(b), 0);
     const revenueTotal = allBookings.reduce((sum, b) => sum + earned(b), 0);
-    const uniqueClients = new Set(allBookings.map((b) => b.customer_email.toLowerCase())).size;
+    const uniqueClients = new Set(allBookings.map((b) => b.client_ref ?? (b.customer_email || b.customer_name).toLowerCase())).size;
     return {
       total: allBookings.length,
       thisMonth: thisMonth.length,
@@ -184,21 +204,48 @@ function DashboardOverview() {
     return Array.from(map.values()).sort((a, b) => b.bookings - a.bookings).slice(0, 6);
   }, [allBookings, serviceMap]);
 
-  const upcomingList = useMemo(
-    () =>
-      allBookings
-        .filter((b) => new Date(b.starts_at) >= new Date() && b.status !== "cancelled")
-        .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
-        .slice(0, 8),
-    [allBookings],
+  const agenda = useMemo(() => {
+    const active = allBookings
+      .filter((b) => b.status !== "cancelled")
+      .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+    const from = startOfDay(now), to = endOfDay(now);
+    const open = active.filter((b) => b.status !== "completed" && addMinutes(new Date(b.starts_at), b.duration_minutes) > now);
+    const later = active.filter((b) => new Date(b.starts_at) > to);
+    return {
+      today: active.filter((b) => new Date(b.starts_at) >= from && new Date(b.starts_at) <= to),
+      next: open[0] as BookingRow | undefined,
+      pending: active.filter((b) => b.status === "pending" && new Date(b.starts_at) >= from),
+      later,
+    };
+  }, [allBookings, now]);
+
+  const hasTime = (b: BookingRow) => (b.service_id ? serviceMap.get(b.service_id)?.has_time !== false : true);
+  const what = (b: BookingRow) =>
+    [b.service_id && serviceMap.get(b.service_id)?.name, b.staff_name && `with ${b.staff_name}`].filter(Boolean).join(" ") || "No service";
+  /** Opens that booking, for people who may see the Bookings page. */
+  const bookingLink = (b: BookingRow, className: string, children: ReactNode) =>
+    canManage ? <Link to="/dashboard/bookings" search={{ booking: b.id }} className={className}>{children}</Link> : <div className={className}>{children}</div>;
+  const row = (b: BookingRow, when: string, action?: ReactNode, day?: string) => (
+    <div key={b.id} className="flex items-center gap-2 pr-4 transition-colors hover:bg-secondary/40 sm:pr-5">
+      {bookingLink(b, "flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 sm:gap-4 sm:pl-5", (
+        <>
+          <span className="w-[4.75rem] shrink-0 text-sm font-semibold">{when}{day && <span className="block text-xs font-normal text-muted-foreground">{day}</span>}</span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="text-sm font-medium">{b.customer_name}</span><BookingStatusBadge status={b.status} /></span>
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">{what(b)}</span>
+          </span>
+        </>
+      ))}
+      {action}
+    </div>
   );
 
   return (
     <div>
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-4 mb-7 md:mb-10">
         <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Overview</h1>
-          <p className="text-sm text-muted-foreground mt-1">Your booking activity at a glance.</p>
+          <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Today</h1>
+          <p className="text-sm text-muted-foreground mt-1">{format(now, "EEEE, MMMM d")}</p>
         </div>
         <div className="flex items-center sm:justify-end gap-2 flex-wrap">
         {multiLocation && locations.length > 0 && (
@@ -211,6 +258,9 @@ function DashboardOverview() {
               ))}
             </SelectContent>
           </Select>
+        )}
+        {canManage && (
+          <Button asChild className="hidden rounded-xl md:inline-flex"><Link to="/dashboard/bookings" search={{ add: true }}><Plus className="mr-1 h-4 w-4" /> Add booking</Link></Button>
         )}
         {user && (
 
@@ -225,6 +275,86 @@ function DashboardOverview() {
       </div>
 
 
+      {loading ? (
+        <div className="glass rounded-2xl p-12 mb-10 text-center text-sm text-muted-foreground">Loading...</div>
+      ) : (
+      <div className="mb-10 grid gap-4 xl:grid-cols-12 xl:grid-rows-[auto_1fr] items-start">
+        <section aria-label="Next client" className="glass-strong rounded-2xl p-5 md:p-6 xl:col-span-8 min-w-0">
+          {agenda.next ? (
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm text-muted-foreground">Next client{hasTime(agenda.next) && startsIn(agenda.next.starts_at, now) ? ` · ${startsIn(agenda.next.starts_at, now)}` : ""}</p>
+                <p className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">{agenda.next.customer_name}</p>
+                <p className="mt-1 text-sm">{formatWhen(agenda.next.starts_at, hasTime(agenda.next))} · {what(agenda.next)}</p>
+                {agenda.next.customer_phone && <a href={`tel:${agenda.next.customer_phone.replace(/[^\d+]/g, "")}`} className="mt-1 inline-block text-sm text-muted-foreground hover:text-foreground">{agenda.next.customer_phone}</a>}
+              </div>
+              {canManage && <Button asChild variant="outline" className="rounded-xl"><Link to="/dashboard/bookings" search={{ booking: agenda.next.id }}>Open booking</Link></Button>}
+            </div>
+          ) : (
+            <div className="py-4 text-center">
+              <Calendar className="mx-auto mb-3 h-9 w-9 text-muted-foreground" />
+              <p className="font-medium">No upcoming bookings</p>
+              <p className="mt-1 text-sm text-muted-foreground">{services.length ? "Share your booking page to get the next one." : "Add a service first, then share your booking page."}</p>
+              {services.length === 0 && permissions.services !== false && <Button asChild className="mt-4 rounded-xl"><Link to="/dashboard/services"><Plus className="mr-2 h-4 w-4" /> Add a service</Link></Button>}
+            </div>
+          )}
+        </section>
+
+        <section className="glass-strong overflow-hidden rounded-2xl xl:col-span-4 xl:row-span-2 min-w-0">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+            <h2 className="font-semibold">Waiting for you to confirm</h2>
+            {agenda.pending.length > 0 && <span className="text-sm text-muted-foreground">{agenda.pending.length}</span>}
+          </div>
+          {agenda.pending.length === 0 ? (
+            <p className="flex items-center gap-2 p-5 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4" /> Nothing waiting. You're all caught up.</p>
+          ) : (
+            <div className="divide-y divide-border">
+              {agenda.pending.slice(0, 5).map((b) => (
+                <div key={b.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                  {bookingLink(b, "min-w-0 flex-1", (
+                    <>
+                      <span className="block truncate text-sm font-medium">{b.customer_name}</span>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{formatWhen(b.starts_at, hasTime(b))}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{what(b)}</span>
+                    </>
+                  ))}
+                  {canManage && <Button size="sm" className="rounded-lg" aria-label={`Confirm ${b.customer_name}`} onClick={() => void changeStatus(b, "confirmed")}>Confirm</Button>}
+                </div>
+              ))}
+              {canManage && agenda.pending.length > 5 && <Link to="/dashboard/bookings" search={{ status: "pending" }} className="block px-5 py-3 text-sm font-medium hover:bg-secondary/40">See all {agenda.pending.length}</Link>}
+            </div>
+          )}
+        </section>
+
+        <div className="space-y-4 xl:col-span-8 min-w-0">
+          <section className="glass-strong overflow-hidden rounded-2xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <h2 className="font-semibold">Today's appointments</h2>
+              <span className="text-sm text-muted-foreground">{agenda.today.length}</span>
+            </div>
+            {agenda.today.length === 0 ? (
+              <p className="p-5 text-sm text-muted-foreground">Nothing booked for today.</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {agenda.today.map((b) => row(b, hasTime(b) ? format(new Date(b.starts_at), "h:mm a") : "Any time",
+                  canManage && b.status === "confirmed" ? <Button size="sm" variant="outline" className="rounded-lg" aria-label={`Mark ${b.customer_name} done`} onClick={() => void changeStatus(b, "completed")}>Done</Button> : undefined))}
+              </div>
+            )}
+          </section>
+          {agenda.later.length > 0 && (
+            <section className="glass-strong overflow-hidden rounded-2xl">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+                <h2 className="font-semibold">Coming up</h2>
+                {canManage && <Button asChild variant="ghost" size="sm"><Link to="/dashboard/bookings">View all</Link></Button>}
+              </div>
+              <div className="divide-y divide-border">{agenda.later.slice(0, 5).map((b) => row(b, hasTime(b) ? format(new Date(b.starts_at), "h:mm a") : "Any time", undefined, formatWhen(b.starts_at, false)))}</div>
+            </section>
+          )}
+        </div>
+      </div>
+      )}
+
+      <h2 className="mb-4 text-xl font-semibold tracking-tight">Your business</h2>
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         <StatCard icon={Calendar} label="Bookings this month" value={stats.thisMonth} sub={`${stats.total} all time`} />
         <StatCard icon={DollarSign} label="Revenue this month" value={formatMoney(stats.revenueMonth, currency)} sub={`${formatMoney(stats.revenueTotal, currency)} total`} tone="success" />
@@ -243,36 +373,30 @@ function DashboardOverview() {
         <div className="glass rounded-2xl p-5 xl:col-span-8 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-foreground">Last 30 days</h2>
-            <span className="text-xs text-muted-foreground">Bookings & revenue</span>
+            <div className="flex rounded-full bg-secondary p-0.5 text-xs font-medium">
+              {(["revenue", "bookings"] as const).map((k) => (
+                <button key={k} type="button" aria-pressed={chart === k} onClick={() => setChart(k)} className={`rounded-full px-3 py-1.5 capitalize transition-colors ${chart === k ? "bg-background shadow-sm" : "text-muted-foreground"}`}>{k}</button>
+              ))}
+            </div>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={dailySeries} margin={{ top: 5, right: 8, left: -16, bottom: 0 }}>
+              <AreaChart data={dailySeries} margin={{ top: 5, right: 8, left: -8, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="gBookings" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--success))" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="hsl(var(--success))" stopOpacity={0} />
+                  <linearGradient id="gTrend" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--foreground)" stopOpacity={0.18} />
+                    <stop offset="95%" stopColor="var(--foreground)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" stroke="hsl(var(--muted-foreground))" fontSize={11} interval={4} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} interval={6} tickLine={false} axisLine={false} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
                 <Tooltip
-                  contentStyle={{
-                    background: "hsl(var(--popover))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    color: "hsl(var(--foreground))",
-                  }}
+                  formatter={(v: number) => (chart === "revenue" ? [formatMoney(Math.round(v * 100), currency), "Revenue"] : [v, "Bookings"])}
+                  contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12, color: "var(--foreground)" }}
+                  itemStyle={{ color: "var(--foreground)" }}
                 />
-                <Legend wrapperStyle={{ fontSize: 12, color: "hsl(var(--foreground))" }} />
-                <Area type="monotone" dataKey="bookings" stroke="hsl(var(--primary))" fill="url(#gBookings)" strokeWidth={2} />
-                <Area type="monotone" dataKey="revenue" stroke="hsl(var(--success))" fill="url(#gRevenue)" strokeWidth={2} />
+                <Area type="monotone" dataKey={chart} stroke="var(--foreground)" fill="url(#gTrend)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -309,50 +433,6 @@ function DashboardOverview() {
             </ul>
           )}
         </div>
-      </div>
-
-      <div className="glass-strong rounded-2xl overflow-hidden">
-        <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-semibold">Upcoming bookings</h2>
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/dashboard/bookings">View all →</Link>
-          </Button>
-        </div>
-        {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">Loading...</div>
-        ) : upcomingList.length === 0 ? (
-          <div className="p-12 text-center">
-            <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <p className="font-medium">No upcoming bookings yet</p>
-            <p className="text-sm text-muted-foreground mt-1">Share your booking link to start receiving bookings.</p>
-            <Button asChild className="mt-4 rounded-xl">
-              <Link to="/dashboard/services">
-                <Plus className="mr-2 h-4 w-4" /> Add a service
-              </Link>
-            </Button>
-          </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {upcomingList.map((b) => (
-              <Link
-                key={b.id}
-                to="/dashboard/bookings"
-                className="flex items-center justify-between p-4 hover:bg-secondary/40 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-gradient-primary flex items-center justify-center text-sm font-semibold text-primary-foreground">
-                    {b.customer_name.split(" ").map((n) => n[0]).slice(0, 2).join("")}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium">{b.customer_name}</p>
-                    <p className="text-xs text-muted-foreground">{formatWhen(b.starts_at)}</p>
-                  </div>
-                </div>
-                <StatusBadge status={b.status} />
-              </Link>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -413,14 +493,4 @@ function MiniStat({
       </div>
     </div>
   );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    confirmed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-    pending: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
-    cancelled: "bg-destructive/15 text-destructive",
-    completed: "bg-muted text-muted-foreground",
-  };
-  return <span className={`text-xs px-2 py-1 rounded-md ${styles[status] ?? styles.pending}`}>{status}</span>;
 }

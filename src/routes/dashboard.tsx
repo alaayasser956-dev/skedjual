@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Calendar, CalendarDays, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, Percent, ScanLine, Settings, Settings2, Shield, SlidersHorizontal, Ticket, Users, X } from "lucide-react";
+import { Calendar, CalendarDays, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, Percent, Plus, ScanLine, Settings, Settings2, Shield, SlidersHorizontal, Ticket, Users, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 
@@ -85,7 +85,7 @@ function DashboardLayout() {
 
   const features = profile?.features ?? {};
   const baseItems = [
-    { to: "/dashboard" as const, label: "Overview", icon: LayoutDashboard, exact: true, show: permissions.overview !== false },
+    { to: "/dashboard" as const, label: "Today", icon: LayoutDashboard, exact: true, show: permissions.overview !== false },
     { to: "/dashboard/bookings" as const, label: "Bookings", icon: Calendar, exact: false, show: features.bookings_enabled !== false && permissions.bookings !== false },
     { to: "/dashboard/scan" as const, label: "Scan QR", icon: ScanLine, exact: false, show: features.qr_enabled !== false && permissions.scan !== false },
     { to: "/dashboard/clients" as const, label: "Clients", icon: Users, exact: false, show: features.clients_enabled !== false && permissions.clients !== false },
@@ -103,6 +103,18 @@ function DashboardLayout() {
   const navItems = (instructor ? studioItems : [...baseItems.slice(0, 1), ...studioItems, ...baseItems.slice(1)]).filter((i) => i.show);
 
 
+
+  // Phone bottom bar: the pages used most, a + for a new booking, and the full menu under More.
+  const barItems = instructor ? navItems.slice(0, 3) : navItems.filter((i) => ["/dashboard", "/dashboard/bookings", "/dashboard/clients"].includes(i.to));
+  const canAddBooking = !instructor && navItems.some((i) => i.to === "/dashboard/bookings");
+  const isActive = (i: { to: string; exact: boolean }) => (i.exact ? location.pathname === i.to : location.pathname.startsWith(i.to));
+  const barTab = (item: (typeof navItems)[number]) => (
+    <Link key={item.to} to={item.to} aria-current={isActive(item) ? "page" : undefined}
+      className={`flex min-w-0 flex-1 flex-col items-center gap-1 pb-1.5 pt-2 text-[11px] font-medium ${isActive(item) ? "text-foreground" : "text-muted-foreground"}`}>
+      <item.icon className="h-5 w-5" strokeWidth={isActive(item) ? 2.4 : 1.8} />
+      <span className="max-w-full truncate">{item.label}</span>
+    </Link>
+  );
 
   const currentLabel = navItems.find((i) => (i.exact ? location.pathname === i.to : location.pathname.startsWith(i.to)))?.label ?? "Dashboard";
 
@@ -176,10 +188,7 @@ function DashboardLayout() {
         {/* Mobile top bar */}
         <div className="md:hidden fixed top-0 left-0 right-0 z-40 glass-strong border-b border-border">
           <div className="flex items-center justify-between px-3 py-2.5 gap-2">
-            <button onClick={() => setMobileOpen(true)} className="p-2 -ml-1 rounded-lg hover:bg-secondary/60">
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-2 min-w-0 flex-1 justify-center">
+            <div className="flex items-center gap-2 min-w-0 flex-1 pl-1">
               {profile?.logo_url ? (
                 <img src={profile.logo_url} alt={businessName} className="h-7 w-7 rounded-lg object-cover" />
               ) : (
@@ -192,6 +201,22 @@ function DashboardLayout() {
             <ThemeToggle />
           </div>
         </div>
+
+        {/* Mobile bottom bar */}
+        <nav aria-label="Main" className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+          <div className="mx-auto flex max-w-md items-stretch px-2">
+            {barItems.slice(0, 2).map(barTab)}
+            {canAddBooking && (
+              <Link to="/dashboard/bookings" search={{ add: true }} aria-label="Add booking" className="flex flex-1 items-center justify-center">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><Plus className="h-5 w-5" /></span>
+              </Link>
+            )}
+            {barItems.slice(2).map(barTab)}
+            <button type="button" onClick={() => setMobileOpen(true)} className={`flex min-w-0 flex-1 flex-col items-center gap-1 pb-1.5 pt-2 text-[11px] font-medium ${barItems.some(isActive) ? "text-muted-foreground" : "text-foreground"}`}>
+              <Menu className="h-5 w-5" strokeWidth={barItems.some(isActive) ? 1.8 : 2.4} /> More
+            </button>
+          </div>
+        </nav>
 
         {/* Mobile slide-over menu */}
         {mobileOpen && (
@@ -241,7 +266,7 @@ function DashboardLayout() {
           </div>
         )}
 
-        <main className="min-w-0 flex-1 px-4 pb-8 pt-16 sm:px-6 md:px-7 md:py-8 xl:px-10 xl:py-10 2xl:px-12">
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-16 sm:px-6 md:px-7 md:py-8 xl:px-10 xl:py-10 2xl:px-12">
           <div className="mx-auto w-full max-w-[1600px]">
             {inDemo && <DemoBanner />}
             <AdminReturnBanner email={user?.email} />

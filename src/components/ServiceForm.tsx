@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Loader2, Plus } from "lucide-react";
 import { supabase } from "@/lib/data-client";
+import { Chip } from "@/components/Chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,22 +46,6 @@ const BOOKING_MODES: { id: BookingMode; label: string; hint: string }[] = [
   { id: "date", label: "Date only", hint: "Clients choose a day, with no set time." },
   { id: "none", label: "No date", hint: "Clients book straight away, without a date." },
 ];
-
-function Chip({ selected, onClick, children, label }: { selected: boolean; onClick: () => void; children: ReactNode; label?: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      aria-label={label}
-      onClick={onClick}
-      className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-secondary"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 /** "+ New" chip that turns into a small text field, so nobody has to leave the form. */
 function InlineAdd({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (name: string) => Promise<boolean> }) {
