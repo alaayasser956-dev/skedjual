@@ -118,7 +118,7 @@ function LandingPage() {
           </motion.div>
           <motion.figure ref={dashboardRef} id="dashboard" className="landing-dashboard-figure" style={reducedMotion ? undefined : { y: dashboardY, scale: dashboardScale }}>
             <div className="landing-browser-bar"><span className="landing-browser-dots"><i /><i /><i /></span><span><LayoutDashboard /> skedjual.com/dashboard</span><span className="landing-browser-live"><span /> One clear view</span></div>
-            <img src={dashboard.url} alt="Skedjual's actual Overview dashboard showing booking totals, revenue, client counts, service revenue, and upcoming bookings with illustrative data" width="1440" height="1000" fetchPriority="high" />
+            <img src={dashboard.url} alt="Skedjual's actual Today screen showing the next client, today's appointments, upcoming bookings, and bookings waiting to be confirmed, with illustrative data" width="1440" height="1000" fetchPriority="high" />
             <figcaption>Actual Skedjual dashboard · Illustrative business data</figcaption>
           </motion.figure>
           <motion.img src={grass.url} className="landing-grass" alt="" aria-hidden="true" fetchPriority="high" style={reducedMotion ? undefined : { y: grassY }} />
