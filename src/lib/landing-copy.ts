@@ -46,7 +46,6 @@ export const LANDING_COPY = {
       { title: "Trainers & coaches", text: "Share one link and let clients choose from the hours you want to work.", examples: ["Personal training", "Assessment", "Online coaching"] },
     ],
   },
-  film: { title: "See it in 20 seconds.", play: "Play the film", label: "Skedjual launch film" },
   details: [
     { title: "Keep everyone in the loop.", text: "Clients get a confirmation and a reminder by email. Your team hears about new bookings too." },
     { title: "Flexible by nature.", text: "Set hours, durations and how many people can book at once, for each service." },

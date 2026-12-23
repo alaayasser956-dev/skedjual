@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowDown, ArrowRight, BellRing, CalendarDays, Check, ChevronDown, LayoutDashboard, MapPin, Palette, Play, SlidersHorizontal, UserRoundCheck, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, BellRing, CalendarDays, Check, ChevronDown, LayoutDashboard, MapPin, Palette, SlidersHorizontal, UserRoundCheck, Users } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { LandingHeader } from "@/components/LandingHeader";
@@ -165,8 +165,6 @@ function LandingPage() {
           </div>
         </section>
 
-        <LaunchFilm />
-
         <section className="landing-details" aria-label="More Skedjual features">
           {copy.details.map((item, index) => {
             const Icon = DETAIL_ICONS[index] ?? BellRing;
@@ -254,25 +252,6 @@ function FeatureTabs() {
             </picture>
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
-
-function LaunchFilm() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [started, setStarted] = useState(false);
-  const play = () => {
-    setStarted(true);
-    void videoRef.current?.play().catch(() => undefined);
-    videoRef.current?.focus();
-  };
-  return (
-    <section className="landing-film" aria-labelledby="film-heading">
-      <h2 id="film-heading">{copy.film.title}</h2>
-      <div className="landing-film-frame">
-        <video ref={videoRef} src="/images/landing/launch-film.mp4" poster={image("launch-film")} preload="none" playsInline controls={started} aria-label={copy.film.label} width="1280" height="720" />
-        {!started && <button type="button" className="landing-film-play" onClick={play}><span><Play /></span>{copy.film.play}</button>}
       </div>
     </section>
   );

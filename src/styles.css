@@ -405,7 +405,7 @@
 .landing-feature-panel li { display: flex; gap: 9px; align-items: flex-start; font-size: 14px; }
 .landing-feature-panel li svg { height: 15px; width: 15px; flex-shrink: 0; color: var(--landing-green); }
 .landing-inline-link { padding: 0; margin-top: 22px; font-size: 13px; color: var(--landing-green); }
-.landing-details { max-width: 1160px; padding: 50px 40px 0; margin: auto; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 38px; }
+.landing-details { max-width: 1160px; padding: 96px 40px 0; margin: auto; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 38px; }
 .landing-details article { padding-top: 24px; border-top: 1px solid var(--border); }
 .landing-details article > svg { width: 22px; height: 22px; color: var(--landing-green); stroke-width: 1.25; margin-bottom: 22px; }
 .landing-details h3, .landing-steps h3 { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
@@ -458,7 +458,7 @@
   .landing-feature-panel h3 { font-size: 31px; }
   .landing-feature-panel p { font-size: 14px; }
   .landing-feature-panel li { font-size: 13px; }
-  .landing-details { padding: 36px 24px 0; grid-template-columns: 1fr; gap: 28px; }
+  .landing-details { padding: 64px 24px 0; grid-template-columns: 1fr; gap: 28px; }
   .landing-details article > svg { margin-bottom: 14px; }
   .landing-steps { grid-template-columns: 1fr; gap: 32px; margin-top: 34px; }
   .landing-step-number { padding-bottom: 12px; margin-bottom: 16px; }
@@ -507,7 +507,7 @@
   .landing-hero-actions { display: grid; grid-template-columns: auto auto; gap: 8px; }.landing-hero-actions .landing-tour-link { grid-column: 1/-1; }.landing-demo-cta { height: 48px; font-size: 12px; padding-inline: 16px; }.landing-hero-actions .landing-primary-cta { padding-inline: 16px; }
 }
 
-/* Landing: product screens, booking story, audience and film */
+/* Landing: product screens, booking story, audience */
 .landing-hero h1 { text-wrap: balance; }
 .landing-hero-description { max-width: 520px; margin-inline: auto; font-size: 17px; line-height: 1.6; text-wrap: balance; }
 .landing-dashboard-caption > div { max-width: 340px; }
@@ -526,19 +526,10 @@
 .landing-audience article { display: grid; grid-template-rows: auto 1fr auto; padding-top: 22px; border-top: 1px solid var(--foreground); }
 .landing-audience ul { margin-top: 24px; font-size: 14px; }
 .landing-audience li { padding: 10px 0; border-top: 1px solid var(--border); }
-.landing-film { max-width: 1160px; margin: auto; padding: 112px 40px 40px; }
-.landing-film h2 { font-family: "Big Shoulders Display", "Arial Narrow", sans-serif; font-size: 56px; line-height: 1.04; font-weight: 800; text-align: center; margin-bottom: 40px; }
-.landing-film-frame { position: relative; border-radius: 20px; overflow: hidden; background: var(--foreground); }
-.landing-film-frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
-.landing-film-play { position: absolute; inset: 0; width: 100%; display: flex; align-items: flex-end; gap: 14px; padding: 28px; color: var(--card); font-size: 15px; font-weight: 600; line-height: 52px; cursor: pointer; }
-.landing-film-play span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--card); color: var(--foreground); transition: transform .2s ease-out; }
-.landing-film-play:hover span { transform: scale(1.06); }
-.landing-film-play svg { width: 20px; height: 20px; fill: currentColor; margin-left: 3px; }
-.landing-film-play:focus-visible { outline: 3px solid var(--ring); outline-offset: -6px; border-radius: 20px; }
 @media (max-width: 1000px) { .landing-story-steps { gap: 24px; } .landing-audience-list { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 767px) {
   .landing-hero h1 { font-size: min(12.2vw, 72px); }
-  .landing-section-heading h2, .landing-closing h2, .landing-film h2 { font-size: min(10.8vw, 60px); }
+  .landing-section-heading h2, .landing-closing h2 { font-size: min(10.8vw, 60px); }
   .landing-hero-description { font-size: 15px; }
   /* The phone screenshot has to fit between the header and the bottom of the scene. */
   .landing-dashboard-figure { width: min(72vw, calc((100svh - 128px) * .46)); border-radius: 26px; border: 6px solid var(--foreground); }
@@ -549,11 +540,6 @@
   .landing-phone { max-width: 240px; margin-bottom: 26px; }
   .landing-feature-screens { max-width: 280px; margin-inline: auto; border: 8px solid var(--foreground); border-radius: 38px; }
   .landing-audience-list { grid-template-columns: 1fr; gap: 36px; margin-top: 36px; }
-  .landing-film { padding: 80px 16px 24px; }
-  .landing-film h2 { margin-bottom: 28px; }
-  .landing-film-frame { border-radius: 14px; }
-  .landing-film-play { padding: 14px; font-size: 14px; line-height: 40px; gap: 10px; }
-  .landing-film-play span { width: 40px; height: 40px; }
 }
 
 /* ===== Public booking page templates (scoped to .booking-tpl; "classic" is unchanged) ===== */
