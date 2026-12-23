@@ -36,7 +36,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     : { data: null };
   // Studio class bookings have no service; name the class instead.
   const { data: classRow } = !serviceRow && booking.class_session_id
-    ? await supabase.from("class_sessions").select("name").eq("id", booking.class_session_id).maybeSingle()
+    ? await supabase.from("class_sessions").select("name, instructor_id").eq("id", booking.class_session_id).maybeSingle()
     : { data: null };
   const service = serviceRow ?? (classRow ? { name: classRow.name, staff_members: [], has_duration: true, has_time: true } : null);
 
@@ -140,9 +140,18 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
   const staffList = Array.isArray(service?.staff_members)
     ? (service.staff_members as Array<{ id?: string; email?: string | null }>)
     : [];
-  const staffEmail = booking.staff_id
+  const { data: instructor } = classRow?.instructor_id
+    ? await supabase.from("employees").select("email").eq("id", classRow.instructor_id).eq("is_active", true).maybeSingle()
+    : { data: null };
+  const staffEmail = classRow ? instructor?.email : booking.staff_id
     ? staffList.find((m) => m?.id === booking.staff_id)?.email
     : null;
+  // Instructors see contact details only if the studio allows it, in emails too.
+  const { data: rules } = classRow && staffEmail ? await supabase.from("profiles").select("studio_rules").eq("id", booking.user_id).maybeSingle() : { data: null };
+  const showsContacts = (rules?.studio_rules as { instructors_see_contacts?: boolean } | null)?.instructors_see_contacts === true;
+  const staffData = classRow
+    ? { ...notifyData, dashboardUrl: `${origin}/dashboard/studio`, ...(showsContacts ? {} : { customerEmail: "", customerPhone: "", notes: "" }) }
+    : notifyData;
   if (staffEmail && staffEmail.includes("@") && staffEmail !== profile?.email) {
     try {
       await sendAppEmail({
@@ -150,7 +159,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
         recipientEmail: staffEmail,
         businessId: booking.user_id,
         idempotencyKey: `booking-notify-staff-${booking.id}`,
-        templateData: notifyData,
+        templateData: staffData,
       });
     } catch {
       // ignore — staff notification is non-critical

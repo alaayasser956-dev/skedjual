@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StudioGate, StudioHeader } from "@/components/studio/StudioGate";
 import { ClassRoster } from "@/components/studio/ClassRoster";
-import { ClassForm } from "@/components/studio/ClassForm";
+import { ClassEditor, type EditorTarget } from "@/components/studio/ClassEditor";
 import { useStudioRefs } from "@/components/studio/useStudioRefs";
 import { fetchSessionCounts, fetchSessions, type ClassSession, type SessionCount } from "@/lib/studio";
 
@@ -51,9 +51,7 @@ function ClassesPage() {
   const [instructorFilter, setInstructorFilter] = useState(ALL);
   const [typeFilter, setTypeFilter] = useState(ALL);
   const [openSession, setOpenSession] = useState<ClassSession | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<ClassSession | null>(null);
-  const [formDate, setFormDate] = useState<Date>(anchor);
+  const [target, setTarget] = useState<EditorTarget | null>(null);
 
   const range = useMemo(() => {
     if (view === "day") return { from: anchor, to: addDays(anchor, 1) };
@@ -93,7 +91,7 @@ function ClassesPage() {
     : view === "week" ? `${format(range.from, "MMM d")} – ${format(addDays(range.to, -1), "MMM d, yyyy")}`
     : format(anchor, "MMMM yyyy");
 
-  const openNew = (d: Date) => { setEditing(null); setFormDate(d); setFormOpen(true); };
+  const openNew = (d: Date) => setTarget({ mode: "new", date: d < startOfDay(new Date()) ? new Date() : d });
   // "Add class" on other pages opens the form here through the address.
   useEffect(() => {
     if (!search.add) return;
@@ -228,14 +226,11 @@ function ClassesPage() {
         onChanged={load}
         onEdit={instructor ? undefined : (s) => {
           const original = sessions.find((x) => x.id === s.id) ?? s;
-          setOpenSession(null); setEditing(original); setFormOpen(true);
+          setOpenSession(null); setTarget({ mode: "date", session: original });
         }}
       />
       {businessId && !instructor && (
-        <ClassForm
-          open={formOpen} onOpenChange={setFormOpen} bizId={businessId} editing={editing} defaultDate={formDate}
-          instructors={instructors} rooms={rooms} locations={locations} classTypes={classTypes} onSaved={load}
-        />
+<ClassEditor target={target} onClose={() => setTarget(null)} onSaved={() => void load()} instructors={instructors} rooms={rooms} locations={locations} />
       )}
     </div>
   );
