@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal,
   Users, Mail, Phone, Search, Calendar, ChevronDown, SlidersHorizontal, X,
   Send, MessageCircle, Upload, Hash, Wallet, ExternalLink, Download, Plus, Pencil, Trash2,
@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { clientBalances, fetchActivePackages, sessionsLeftLabel, type ClientBalance } from "@/lib/studio";
 import { ClientStudioPanel } from "@/components/studio/ClientStudioPanel";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -109,6 +110,8 @@ function ClientsPage() {
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [services, setServices] = useState<ServiceLite[]>([]);
   const [imported, setImported] = useState<ImportedClient[]>([]);
+  const packagesOn = isStudio && profile?.features?.studio_packages_enabled !== false;
+  const [balances, setBalances] = useState<Map<string, ClientBalance>>(new Map());
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [openClient, setOpenClient] = useState<string | null>(null);
@@ -174,6 +177,8 @@ function ClientsPage() {
 
 
   useEffect(() => { void refresh(); /* eslint-disable-next-line */ }, [bizId]);
+  const loadBalances = useCallback(async () => { if (packagesOn && bizId) setBalances(clientBalances(await fetchActivePackages(bizId))); }, [packagesOn, bizId]);
+  useEffect(() => { void loadBalances(); }, [loadBalances]);
 
   const serviceById = (id: string | null) => services.find((x) => x.id === id);
   const currency = profile?.currency || "USD";
@@ -424,7 +429,7 @@ function ClientsPage() {
               <SelectItem value="oldest">Earliest visit</SelectItem>
               <SelectItem value="most_bookings">Most bookings</SelectItem>
               <SelectItem value="fewest_bookings">Fewest bookings</SelectItem>
-              <SelectItem value="top_spender">Top spender</SelectItem>
+              {!isStudio && <SelectItem value="top_spender">Top spender</SelectItem>}
               <SelectItem value="name">Name (A–Z)</SelectItem>
             </SelectContent>
           </Select>
@@ -573,11 +578,13 @@ function ClientsPage() {
                       {c.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {c.phone}</span>}
                     </div>
                   </div>
-                  <div className="text-right shrink-0 hidden sm:block">
+                  {isStudio ? (packagesOn && c.imported ? (
+                    <div className="shrink-0 text-right"><span className="rounded-md bg-secondary px-2 py-1 text-xs font-medium">{sessionsLeftLabel(balances.get(c.key)?.left ?? null)}</span></div>
+                  ) : <span />) : <div className="text-right shrink-0 hidden sm:block">
                     <p className="text-sm font-semibold flex items-center gap-1 justify-end"><Wallet className="h-3.5 w-3.5 text-muted-foreground" />{formatMoney(c.totalSpendCents, currency)}</p>
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wide">total spend</p>
-                  </div>
-                  <div className="text-right shrink-0">
+                  </div>}
+                  <div className={`text-right shrink-0 ${isStudio ? "hidden sm:block" : ""}`}>
                     <p className="text-sm font-semibold">{c.totalBookings}</p>
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wide">bookings</p>
                   </div>
@@ -596,19 +603,15 @@ function ClientsPage() {
                         </Button>
                       </div>
                     )}
+                    {isStudio && c.imported && businessId ? (
+                      <ClientStudioPanel bizId={businessId} client={{ id: c.key, name: c.name }} onChanged={() => void loadBalances()} />
+                    ) : <>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <Stat label="Client ID" value={c.clientId} mono />
                       <Stat label="Bookings" value={String(c.totalBookings)} />
                       <Stat label="Total spend" value={formatMoney(c.totalSpendCents, currency)} />
                       <Stat label="Last visit" value={c.bookings.length ? format(new Date(c.lastVisit), "MMM d, yyyy") : "—"} />
                     </div>
-
-                    {isStudio && c.imported && businessId && (
-                      <div className="glass rounded-xl p-4">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">Studio packages & attendance</p>
-                        <ClientStudioPanel bizId={businessId} clientId={c.key} currency={currency} />
-                      </div>
-                    )}
 
                     {(serviceBreakdown.get(c.key)?.length ?? 0) > 0 && (
                       <div>
@@ -673,6 +676,7 @@ function ClientsPage() {
                         </div>
                       );
                     })}
+                    </>}
                   </div>
                 )}
               </div>

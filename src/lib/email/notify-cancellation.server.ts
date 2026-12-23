@@ -1,4 +1,5 @@
 import { sendAppEmail } from "@/lib/email/send-app-email.server";
+import { className } from "./class-name.server";
 import { notifyTeamBookingEvent } from "./notify-team.server";
 
 /**
@@ -14,7 +15,7 @@ export async function notifyBookingCancelled(
     const { data: booking } = await supabase
       .from("bookings")
       .select(
-        "id, user_id, service_id, customer_name, customer_email, customer_phone, starts_at, booking_code, staff_id, staff_name, location_id, location_name",
+        "id, user_id, service_id, class_session_id, customer_name, customer_email, customer_phone, starts_at, booking_code, staff_id, staff_name, location_id, location_name",
       )
       .eq("id", bookingId)
       .maybeSingle();
@@ -61,7 +62,7 @@ export async function notifyBookingCancelled(
       customerName: booking.customer_name,
       customerEmail: booking.customer_email,
       customerPhone: booking.customer_phone || "",
-      serviceName: service?.name || "an appointment",
+      serviceName: service?.name || (await className(supabase, booking.class_session_id)) || "an appointment",
       staffName: booking.staff_name || "",
       locationName,
       dateText: service?.has_schedule === false ? "" : dateText,

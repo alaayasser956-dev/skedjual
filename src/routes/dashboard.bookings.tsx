@@ -57,6 +57,8 @@ interface Booking {
   staff_id: string | null;
   staff_name: string | null;
   location_id: string | null;
+  class_session_id?: string | null;
+  class_sessions?: { name: string } | null;
 }
 
 interface StaffMemberLite { id: string; name: string; is_active?: boolean }
@@ -81,7 +83,7 @@ const STATUS_LABELS: Record<BookingStatusFilter, string> = {
 const PAGE = 60;
 
 function BookingsPage() {
-  const { user, profile, businessId } = useAuth();
+  const { user, profile, businessId, isStudio } = useAuth();
   const bizId = businessId ?? user?.id ?? "";
   const params = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -115,7 +117,7 @@ function BookingsPage() {
     const { data } = await fetchAllRows((from, to) =>
       supabase
         .from("bookings")
-        .select("id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, reminder_sent_at, reminder_confirmed_at, service_id, confirmation_token, image_url, booking_code, staff_id, staff_name, location_id")
+        .select("id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, reminder_sent_at, reminder_confirmed_at, service_id, confirmation_token, image_url, booking_code, staff_id, staff_name, location_id" + (isStudio ? ", class_session_id, class_sessions(name)" : ""))
         .eq("user_id", bizId)
         .order("starts_at", { ascending: false }).order("id").range(from, to));
     setBookings((data ?? []) as unknown as Booking[]);
@@ -132,7 +134,7 @@ function BookingsPage() {
   };
 
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [bizId]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [bizId, isStudio]);
   // Refresh when coming back to this tab, e.g. after scanning a QR code on the scan page.
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === "visible") load(); };
@@ -151,7 +153,7 @@ function BookingsPage() {
     if (!phone) return;
     const biz = profile?.business_name || "We";
     const when = format(new Date(b.starts_at), "EEE, MMM d 'at' h:mm a");
-    const svc = serviceName(b.service_id);
+    const svc = bookedName(b);
     const lines = [
       `Hi ${b.customer_name}, this is ${biz}.`,
       ``,
@@ -219,7 +221,7 @@ function BookingsPage() {
   const buildWhatsAppText = (b: Booking, kind: "confirmation" | "reminder") => {
     const biz = profile?.business_name || "We";
     const when = format(new Date(b.starts_at), "EEE, MMM d 'at' h:mm a");
-    const svc = serviceName(b.service_id);
+    const svc = bookedName(b);
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const ticketUrl = `${origin}/ticket?b=${b.id}&t=${b.confirmation_token}`;
     const header = kind === "reminder"
@@ -230,7 +232,7 @@ function BookingsPage() {
       header,
       ``,
       `Date: ${when}`,
-      svc ? `Service: ${svc}` : null,
+      svc ? `${b.class_session_id ? "Class" : "Service"}: ${svc}` : null,
       `Duration: ${b.duration_minutes} min`,
       profile?.show_booking_codes && b.booking_code ? `Reference: ${b.booking_code}` : null,
       ``,
@@ -266,6 +268,8 @@ function BookingsPage() {
 
 
   const serviceName = (id: string | null) => services.find((s) => s.id === id)?.name;
+  /** What the booking is for: a service, or a class in a studio. */
+  const bookedName = (b: Booking) => serviceName(b.service_id) ?? b.class_sessions?.name;
 
   const bookingLocationId = (b: Booking) =>
     b.location_id ?? services.find((s) => s.id === b.service_id)?.location_id ?? null;
@@ -306,7 +310,9 @@ function BookingsPage() {
           <Button size="icon" variant="ghost" className="h-9 w-9 rounded-lg" aria-label={`More actions for ${b.customer_name}`}><MoreHorizontal className="h-4 w-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem onSelect={() => setEditBooking(b)}><Pencil className="mr-2 h-4 w-4" /> Edit or reschedule</DropdownMenuItem>
+          {b.class_session_id
+            ? <DropdownMenuItem onSelect={() => void navigate({ to: "/dashboard/studio/classes", search: { view: "day", date: format(new Date(b.starts_at), "yyyy-MM-dd") } })}><CalendarIcon className="mr-2 h-4 w-4" /> See in schedule</DropdownMenuItem>
+            : <DropdownMenuItem onSelect={() => setEditBooking(b)}><Pencil className="mr-2 h-4 w-4" /> Edit or reschedule</DropdownMenuItem>}
           {b.status === "pending" && b.customer_phone && (
             <DropdownMenuItem onSelect={() => { sendWhatsApp(b); void updateStatus(b, "confirmed"); }}><MessageCircle className="mr-2 h-4 w-4" /> Confirm on WhatsApp</DropdownMenuItem>
           )}
@@ -326,7 +332,8 @@ function BookingsPage() {
           {open && (
             <DropdownMenuItem onSelect={() => askToCancel(b)} className="text-destructive focus:text-destructive"><X className="mr-2 h-4 w-4" /> Cancel booking</DropdownMenuItem>
           )}
-          <DropdownMenuItem onSelect={() => void deleteBooking(b.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+          {/* A class booking holds attendance and used sessions, so it is cancelled, never deleted. */}
+          {!b.class_session_id && <DropdownMenuItem onSelect={() => void deleteBooking(b.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -353,9 +360,9 @@ function BookingsPage() {
                 <BookingStatusBadge status={b.status} />
                 {b.reminder_confirmed_at && <span className="flex items-center gap-1 text-xs text-muted-foreground"><CheckCircle2 className="h-3 w-3" /> Client confirmed</span>}
               </div>
-              <p className="mt-0.5 text-sm">{[service?.name, b.staff_name && `with ${b.staff_name}`].filter(Boolean).join(" ") || "No service"}</p>
+              <p className="mt-0.5 text-sm">{[bookedName(b), b.staff_name && `with ${b.staff_name}`].filter(Boolean).join(" ") || "No service"}</p>
               <p className="mt-0.5 break-words text-xs text-muted-foreground">
-                {[b.customer_phone, b.customer_email, profile?.show_booking_codes && b.booking_code].filter(Boolean).join(" · ")}
+                {[b.customer_phone, b.customer_email.endsWith("@skedjual.local") ? null : b.customer_email, profile?.show_booking_codes && b.booking_code].filter(Boolean).join(" · ")}
               </p>
               {b.notes && <p className="mt-1 text-sm italic text-muted-foreground">"{b.notes}"</p>}
             </div>
@@ -370,13 +377,15 @@ function BookingsPage() {
     <div>
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-4 mb-7 md:mb-10">
         <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Bookings</h1>
-          <p className="text-sm text-muted-foreground mt-1">Manage every appointment.</p>
+          <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">{isStudio ? "All bookings" : "Bookings"}</h1>
+          <p className="text-sm text-muted-foreground mt-1">{isStudio ? "Everyone booked into your classes." : "Manage every appointment."}</p>
         </div>
         <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto">
-          <Button onClick={() => showAdd(true)} className="rounded-xl bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow flex-1 sm:flex-none">
-            <Plus className="h-4 w-4 mr-1" /> Add booking
-          </Button>
+          {isStudio
+            ? <Button asChild variant="outline" className="rounded-xl"><Link to="/dashboard/studio/classes"><CalendarIcon className="mr-2 h-4 w-4" /> Back to schedule</Link></Button>
+            : <Button onClick={() => showAdd(true)} className="rounded-xl bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow flex-1 sm:flex-none">
+                <Plus className="h-4 w-4 mr-1" /> Add booking
+              </Button>}
           {user && (
             <Button asChild variant="outline" className="rounded-xl flex-1 sm:flex-none">
               <Link to="/book/$businessId" params={{ businessId: profile?.slug || bizId }} target="_blank">
@@ -485,7 +494,7 @@ function BookingsPage() {
 
       <EditBookingDialog booking={editBooking} services={services} onClose={() => setEditBooking(null)} onSaved={load} />
 
-      {params.add && !loading && (
+      {params.add && !loading && !isStudio && (
         <BookingForm services={services} locations={locations} onClose={() => showAdd(false)} onCreated={() => { showAdd(false); void load(); }} />
       )}
 

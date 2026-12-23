@@ -27,6 +27,7 @@ interface View {
   cancelCutoffHours: number;
   bookings: CustomerClassBooking[];
   packages: CustomerPackageSummary[];
+  showPackages: boolean;
 }
 
 function MyClassesPage() {
@@ -113,7 +114,7 @@ function MyClassesPage() {
               <h1 className="text-2xl font-semibold tracking-tight">My classes</h1>
               <p className="text-sm text-muted-foreground mt-1">{view.businessName}</p>
             </div>
-            <section className="glass-strong rounded-2xl p-5">
+            {view.showPackages && <section className="glass-strong rounded-2xl p-5">
               <h2 className="font-semibold mb-3">Remaining sessions</h2>
               {view.packages.length === 0 ? <p className="text-sm text-muted-foreground">No active package.</p> : (
                 <ul className="space-y-2 text-sm">
@@ -125,7 +126,7 @@ function MyClassesPage() {
                   ))}
                 </ul>
               )}
-            </section>
+            </section>}
             <section className="glass-strong rounded-2xl p-5">
               <h2 className="font-semibold mb-3">Upcoming classes</h2>
               {view.bookings.length === 0 ? <p className="text-sm text-muted-foreground">You have no upcoming classes.</p> : (

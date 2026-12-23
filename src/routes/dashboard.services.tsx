@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { formatMoney } from "@/lib/currency";
 import { DEFAULT_TIMEZONE } from "@/lib/availability";
 import type { BusinessLocation, Service, ServiceCategory, StaffMember } from "@/lib/services";
+import { LocationDialog } from "@/components/LocationDialog";
 import { ServiceForm, type ServiceFormTarget } from "@/components/ServiceForm";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { fetchEmployees, toStaffSnapshot, type Employee } from "@/lib/employees";
@@ -40,12 +41,7 @@ function ServicesPage() {
   const [openCats, setOpenCats] = useState<Record<string, boolean>>({});
   const toggleCat = (key: string) => setOpenCats((o) => ({ ...o, [key]: !o[key] }));
 
-  // Location dialog
-  const [locOpen, setLocOpen] = useState(false);
-  const [editingLoc, setEditingLoc] = useState<BusinessLocation | null>(null);
-  const [locName, setLocName] = useState("");
-  const [locAddress, setLocAddress] = useState("");
-  const [locMaps, setLocMaps] = useState("");
+  const [locForm, setLocForm] = useState<{ editing: BusinessLocation | null } | null>(null);
 
   // Category dialog
   const [catOpen, setCatOpen] = useState(false);
@@ -218,44 +214,10 @@ function ServicesPage() {
   /* ---------------- locations ---------------- */
 
   const openNewLocation = () => {
-    setEditingLoc(null);
-    setLocName(""); setLocAddress(""); setLocMaps("");
-    setLocOpen(true);
+    if (!multiLocation && locations.length >= 1) return void toast.error("Multiple locations are not enabled for this account");
+    setLocForm({ editing: null });
   };
-
-  const openEditLocation = (l: BusinessLocation) => {
-    setEditingLoc(l);
-    setLocName(l.name);
-    setLocAddress(l.address ?? "");
-    setLocMaps(l.maps_url ?? "");
-    setLocOpen(true);
-  };
-
-  const submitLocation = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    const payload = {
-      user_id: bizId,
-      name: locName.trim(),
-      address: locAddress.trim() || null,
-      maps_url: locMaps.trim() || null,
-    };
-    if (!payload.name) return toast.error("Give the location a name");
-    if (!editingLoc && !multiLocation && locations.length >= 1) {
-      return toast.error("Multiple locations are not enabled for this account");
-    }
-    if (editingLoc) {
-      const { error } = await supabase.from("locations").update(payload).eq("id", editingLoc.id);
-      if (error) return toast.error(error.message);
-      toast.success("Location updated");
-    } else {
-      const { error } = await supabase.from("locations").insert(payload);
-      if (error) return toast.error(error.message);
-      toast.success("Location added");
-    }
-    setLocOpen(false);
-    load();
-  };
+  const openEditLocation = (editing: BusinessLocation) => setLocForm({ editing });
 
   const removeLocation = async (l: BusinessLocation) => {
     const count = services.filter((s) => s.location_id === l.id).length;
@@ -486,33 +448,7 @@ function ServicesPage() {
         </div>
       )}
 
-      {/* Location dialog */}
-      <Dialog open={locOpen} onOpenChange={setLocOpen}>
-        <DialogContent className="glass-strong">
-          <DialogHeader>
-            <DialogTitle>{editingLoc ? "Edit location" : "New location"}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={submitLocation} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="lname">Name</Label>
-              <Input id="lname" required value={locName} onChange={(e) => setLocName(e.target.value)} placeholder="Downtown branch" className="rounded-xl" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="laddr">Address</Label>
-              <Input id="laddr" value={locAddress} onChange={(e) => setLocAddress(e.target.value)} placeholder="123 Main St, Suite 4, City" className="rounded-xl" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lmaps">Google Maps link</Label>
-              <Input id="lmaps" type="url" value={locMaps} onChange={(e) => setLocMaps(e.target.value)} placeholder="https://maps.google.com/?q=..." className="rounded-xl" />
-              <p className="text-xs text-muted-foreground">Open Google Maps, search this branch, tap Share → Copy link. It is sent with booking confirmations.</p>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setLocOpen(false)}>Cancel</Button>
-              <Button type="submit" className="rounded-xl bg-gradient-primary text-primary-foreground hover:opacity-90">{editingLoc ? "Save" : "Create"}</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {locForm && <LocationDialog editing={locForm.editing} bizId={bizId} onClose={() => setLocForm(null)} onSaved={() => void load()} />}
 
       {/* Category employees dialog */}
       <Dialog open={!!teamCat} onOpenChange={(o) => { if (!o) setTeamCat(null); }}>

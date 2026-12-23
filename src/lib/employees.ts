@@ -11,6 +11,7 @@ export interface Employee {
   is_active: boolean;
   /** Set when this is a Studios instructor with their own login. */
   member_id?: string | null;
+  invite_pending?: boolean;
 }
 
 /** Shape stored on services.staff_members (a snapshot read by booking + emails). */
@@ -27,7 +28,7 @@ export const toStaffSnapshot = (e: Employee) => ({
 export async function fetchEmployees(bizId: string): Promise<Employee[]> {
   const { data } = await supabase
     .from("employees")
-    .select("id, name, email, image_url, has_own_schedule, working_hours, is_active, member_id")
+    .select("id, name, email, image_url, has_own_schedule, working_hours, is_active, member_id, invite_pending")
     .eq("user_id", bizId)
     .order("name");
   return (data ?? []) as unknown as Employee[];

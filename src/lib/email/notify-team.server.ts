@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canReceiveBookingEmail, type NotificationMember } from "@/lib/team-notification-policy";
+import { className } from "./class-name.server";
 import { sendAppEmail } from "./send-app-email.server";
 
 /** Each opted-in member receives their own expected booking event notification. */
@@ -44,7 +45,7 @@ export async function notifyTeamBookingEvent(
 
 export async function notifyTeamForBooking(supabase: SupabaseClient, bookingId: string, kind: "created" | "updated") {
   const { data: booking } = await supabase.from("bookings")
-    .select("id, user_id, service_id, staff_id, location_id, location_name, customer_name, customer_email, customer_phone, starts_at, updated_at, booking_code, notes, status")
+    .select("id, user_id, service_id, class_session_id, staff_id, location_id, location_name, customer_name, customer_email, customer_phone, starts_at, updated_at, booking_code, notes, status")
     .eq("id", bookingId).maybeSingle();
   if (!booking || booking.status === "cancelled") return;
   const [{ data: profile }, { data: service }] = await Promise.all([
@@ -59,7 +60,7 @@ export async function notifyTeamForBooking(supabase: SupabaseClient, bookingId: 
     templateData: {
       businessName: profile?.business_name || "your business", customerName: booking.customer_name,
       customerEmail: booking.customer_email || "", customerPhone: booking.customer_phone || "",
-      serviceName: service?.name || "an appointment", bookingCode: booking.booking_code, notes: booking.notes || "",
+      serviceName: service?.name || (await className(supabase, booking.class_session_id)) || "an appointment", bookingCode: booking.booking_code, notes: booking.notes || "",
       dateText: service?.has_schedule === false ? "" : start.toLocaleDateString("en-US", { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" }),
       timeText: service?.has_time === false || service?.has_schedule === false ? "" : start.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }),
       dashboardUrl: `${process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com"}/dashboard/bookings`,

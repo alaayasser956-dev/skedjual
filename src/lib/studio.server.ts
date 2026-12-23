@@ -11,6 +11,23 @@ export async function requireStudioOwner(supabase: SupabaseClient<Database>, use
   }
 }
 
+/** The caller owns the business this instructor works at. `login` also asks that the business may have instructor logins now. */
+export async function requireOwnInstructor(
+  supabase: SupabaseClient<Database>, admin: Pick<SupabaseClient<Database>, "from">, userId: string, employeeId: string, login: boolean,
+) {
+  await requireApprovedOwner(supabase, userId);
+  if (login) {
+    await requireStudioOwner(supabase, userId);
+    const { data: on } = await admin.from("profiles").select("features").eq("id", userId).maybeSingle();
+    if ((on?.features as Record<string, unknown> | null)?.studio_logins_enabled === false) {
+      throw new Response("Instructor accounts are turned off for this business.", { status: 403 });
+    }
+  }
+  const { data } = await admin.from("employees").select("id, user_id, name, member_id").eq("id", employeeId).maybeSingle();
+  if (!data || data.user_id !== userId) throw new Response("Instructor not found", { status: 404 });
+  return data;
+}
+
 export async function sha256Hex(input: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");

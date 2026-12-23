@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         const { data: bookings, error } = await supabase
           .from("bookings")
           .select(
-            "id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes, reminder_sent_at"
+            "id, user_id, service_id, class_session_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes, reminder_sent_at"
           )
           .gte("starts_at", fromIso)
           .lt("starts_at", toIso)
@@ -54,18 +54,21 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
 
         const userIds = [...new Set(bookings.map((b) => b.user_id))];
         const serviceIds = [...new Set(bookings.map((b) => b.service_id).filter(Boolean))];
-        const [profileResult, serviceResult] = await Promise.all([
+        const classIds = [...new Set(bookings.map((b) => b.class_session_id).filter(Boolean))];
+        const [profileResult, serviceResult, classResult] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, business_name, email, brand_color, reminder_hours_before, features, approval_status, is_active, timezone")
             .in("id", userIds),
           supabase.from("services").select("id, name").in("id", serviceIds as string[]),
+          supabase.from("class_sessions").select("id, name").in("id", classIds as string[]),
         ]);
-        if (profileResult.error || serviceResult.error) {
+        if (profileResult.error || serviceResult.error || classResult.error) {
           return Response.json({ error: "Could not load reminder eligibility" }, { status: 500 });
         }
         const profileMap = new Map((profileResult.data ?? []).map((p) => [p.id, p]));
-        const serviceMap = new Map((serviceResult.data ?? []).map((s) => [s.id, s]));
+        // Studio class bookings have no service; the class is named instead.
+        const serviceMap = new Map([...(serviceResult.data ?? []), ...(classResult.data ?? [])].map((s) => [s.id, s]));
 
         const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
         const leadMeetings = await findLeadMeetings(supabase, bookings);
@@ -94,7 +97,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
           }
           considered++;
 
-          const service = b.service_id ? serviceMap.get(b.service_id) : undefined;
+          const service = serviceMap.get(b.service_id ?? b.class_session_id ?? "");
           const start = new Date(b.starts_at);
           // Show the time in the business's own time zone (the server runs in UTC).
           const timeZone = profile?.timezone || "Africa/Cairo";

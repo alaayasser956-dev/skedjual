@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/data-client";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export type ClassKind = "group" | "private";
 export type Attendance = "booked" | "attended" | "absent" | "cancelled";
@@ -43,6 +44,8 @@ export interface StudioPackage {
   sessions_count: number | null;
   validity_days: number | null;
   price_cents: number;
+  /** What one visit counts for in a percentage pay rate; only for unlimited packages. */
+  visit_value_cents?: number | null;
   is_active: boolean;
   sort_order: number;
 }
@@ -78,8 +81,44 @@ export interface Instructor {
   image_url: string | null;
   is_active: boolean;
   member_id: string | null;
-  commission_type: "none" | "percent" | "fixed";
-  commission_value: number;
+}
+
+/** Someone in a class. Contact details are null when the studio hides them from instructors. */
+export interface RosterEntry {
+  id: string;
+  customer_name: string;
+  customer_email: string | null;
+  customer_phone: string | null;
+  status: string;
+  attendance: Attendance | null;
+  client_id: string | null;
+  used_package: boolean;
+  drop_in_paid: boolean;
+  /** Null without a package, -1 when unlimited. */
+  sessions_left: number | null;
+  visits: number;
+}
+
+export type PayType = "none" | "percent" | "fixed";
+
+export interface PayRate { employee_id: string; starts_on: string; pay_type: PayType; pay_value: number }
+
+export interface Payout { id: string; employee_id: string; month: string; amount_cents: number; classes: number; paid_at: string }
+
+/** What one class earned its instructor. `value_cents` is null for instructors. */
+export interface ClassPay {
+  session_id: string;
+  class_name: string;
+  starts_at: string;
+  month: string;
+  instructor_id: string;
+  instructor_name: string;
+  pay_type: PayType;
+  pay_value: number;
+  attended: number;
+  paid: number;
+  value_cents: number | null;
+  pay_cents: number;
 }
 
 export const SESSION_COLUMNS =
@@ -102,6 +141,7 @@ export function studioErrorMessage(err: { message?: string } | null | undefined)
     already_marked: "Attendance is already marked for this booking.",
     invalid_email: "Please enter a valid email.",
     invalid_name: "Please enter a name.",
+    month_open: "You can mark a month as paid once it has ended.",
   };
   for (const key of Object.keys(map)) if (m.includes(key)) return map[key] ?? m;
   return m || "Something went wrong.";
@@ -166,13 +206,101 @@ export async function fetchSessionCounts(bizId: string, from: Date, to: Date): P
 export async function fetchInstructors(bizId: string): Promise<Instructor[]> {
   const { data } = await supabase
     .from("employees")
-    .select("id, name, email, image_url, is_active, member_id, commission_type, commission_value")
+    .select("id, name, email, image_url, is_active, member_id")
     .eq("user_id", bizId)
     .order("name");
-  return ((data ?? []) as unknown as Instructor[]).map((i) => ({ ...i, commission_value: Number(i.commission_value) }));
+  return (data ?? []) as Instructor[];
 }
 
 export async function fetchRooms(bizId: string): Promise<StudioRoom[]> {
   const { data } = await supabase.from("studio_rooms").select("id, name, capacity, equipment, location_id").eq("user_id", bizId).order("name");
   return (data ?? []) as StudioRoom[];
+}
+
+/** A balance in words: "3 left", "Unlimited" or "No package". */
+export function sessionsLeftLabel(left: number | null): string {
+  if (left === null) return "No package";
+  return left < 0 ? "Unlimited" : `${left} left`;
+}
+
+/** The pay rate that counts today. */
+export function currentRate(rates: PayRate[], employeeId: string, today: string): PayRate | null {
+  return rates.filter((r) => r.employee_id === employeeId && r.starts_on <= today).sort((a, b) => b.starts_on.localeCompare(a.starts_on))[0] ?? null;
+}
+
+/** People booked into classes that have started, whose attendance nobody marked yet. */
+export function classesToFinish(sessions: ClassSession[], counts: Record<string, SessionCount>, now: Date): { session: ClassSession; open: number }[] {
+  return sessions
+    .filter((s) => s.status === "scheduled" && Date.parse(s.starts_at) + s.duration_minutes * 60_000 <= now.getTime())
+    .map((session) => {
+      const c = counts[session.id];
+      return { session, open: c ? c.booked - c.attended - c.absent : 0 };
+    })
+    .filter((x) => x.open > 0);
+}
+
+export interface ClientBalance { left: number; expiresAt: string | null }
+
+/** Each client's sessions over the packages they can still use, and when the last one ends. `left` is 0 when all ran out, -1 when unlimited. */
+export function clientBalances(packages: CustomerPackage[], at: Date = new Date()): Map<string, ClientBalance> {
+  const byClient = new Map<string, CustomerPackage[]>();
+  for (const p of packages) if (p.status === "active") byClient.set(p.client_id, [...(byClient.get(p.client_id) ?? []), p]);
+  return new Map([...byClient].map(([id, all]) => {
+    const usable = all.filter((p) => isPackageUsable(p, at));
+    const left = usable.some((p) => p.sessions_total === null) ? -1 : usable.reduce((n, p) => n + (p.sessions_remaining ?? 0), 0);
+    // The package that lasts longest decides; one without an end date never needs a reminder.
+    const dates = usable.map((p) => p.expires_at);
+    const expiresAt = dates.includes(null) ? null : (dates as string[]).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+    return [id, { left, expiresAt }];
+  }));
+}
+
+export async function fetchActivePackages(bizId: string): Promise<CustomerPackage[]> {
+  const { data } = await fetchAllRows((from, to) =>
+    supabase.from("customer_packages")
+      .select("id, client_id, package_id, name, sessions_total, sessions_remaining, price_cents, purchased_at, expires_at, status")
+      .eq("user_id", bizId).eq("status", "active").order("id").range(from, to));
+  return (data ?? []) as unknown as CustomerPackage[];
+}
+
+export async function fetchRoster(sessionId: string): Promise<RosterEntry[]> {
+  const { data, error } = await supabase.rpc("studio_class_roster", { p_session_id: sessionId });
+  if (error) throw new Error(studioErrorMessage(error));
+  return ((data ?? []) as unknown as RosterEntry[]).map((r) => ({ ...r, visits: Number(r.visits) }));
+}
+
+export async function fetchClassPay(bizId: string, from: Date, to: Date): Promise<ClassPay[]> {
+  const { data, error } = await supabase.rpc("studio_class_pay", { p_owner: bizId, p_from: from.toISOString(), p_to: to.toISOString() });
+  if (error) throw new Error(studioErrorMessage(error));
+  return (data ?? []) as unknown as ClassPay[];
+}
+
+export async function fetchPayRates(bizId: string): Promise<PayRate[]> {
+  const { data } = await supabase.from("studio_pay_rates").select("employee_id, starts_on, pay_type, pay_value").eq("user_id", bizId);
+  return ((data ?? []) as unknown as PayRate[]).map((r) => ({ ...r, pay_value: Number(r.pay_value) }));
+}
+
+export async function fetchPayouts(bizId: string): Promise<Payout[]> {
+  const { data } = await supabase.from("studio_payouts").select("id, employee_id, month, amount_cents, classes, paid_at").eq("user_id", bizId).order("month", { ascending: false }).limit(1000);
+  return (data ?? []) as Payout[];
+}
+
+export interface Renewal { clientId: string; packageId: string | null; left: number; expiresAt: string | null }
+
+const DAY_MS = 86_400_000;
+/** Clients to offer a new package: two sessions or fewer, ending within a week, or run out in the last month. Most urgent first. */
+export function clientsToRenew(packages: CustomerPackage[], now: Date): Renewal[] {
+  const out: Renewal[] = [];
+  for (const [clientId, balance] of clientBalances(packages, now)) {
+    const theirs = packages.filter((p) => p.client_id === clientId && p.status === "active").sort((a, b) => Date.parse(b.purchased_at) - Date.parse(a.purchased_at));
+    const last = theirs[0];
+    if (!last) continue;
+    const ending = !!balance.expiresAt && Date.parse(balance.expiresAt) - now.getTime() <= 7 * DAY_MS;
+    // People who stopped coming long ago are not on the list forever.
+    const recent = last.expires_at ? Date.parse(last.expires_at) > now.getTime() - 30 * DAY_MS : Date.parse(last.purchased_at) > now.getTime() - 90 * DAY_MS;
+    if (balance.left === 0 ? recent : ending || (balance.left > 0 && balance.left <= 2)) {
+      out.push({ clientId, packageId: last.package_id, left: balance.left, expiresAt: balance.expiresAt });
+    }
+  }
+  return out.sort((a, b) => (a.left < 0 ? 99 : a.left) - (b.left < 0 ? 99 : b.left));
 }

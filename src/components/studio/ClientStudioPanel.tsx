@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/data-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { formatMoney } from "@/lib/currency";
-import { isPackageUsable, packageSessionsLabel, studioErrorMessage, type CustomerPackage, type LedgerEntry, type StudioPackage } from "@/lib/studio";
+import { useAuth } from "@/lib/auth-context";
+import { SellPackageDialog } from "@/components/studio/SellPackageDialog";
+import { isPackageUsable, studioErrorMessage, type CustomerPackage, type LedgerEntry } from "@/lib/studio";
 
 interface ClassBooking {
   id: string;
@@ -23,14 +23,16 @@ const REASON: Record<LedgerEntry["reason"], string> = {
 };
 
 /** Packages, session balance, attendance and upcoming classes for one client (Studios businesses). */
-export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string; clientId: string; currency: string }) {
-  const [catalog, setCatalog] = useState<StudioPackage[]>([]);
+export function ClientStudioPanel({ bizId, client, onChanged }: { bizId: string; client: { id: string; name: string }; onChanged: () => void }) {
+  const { profile } = useAuth();
+  const packagesOn = profile?.features?.studio_packages_enabled !== false;
+  const clientId = client.id;
+  const [selling, setSelling] = useState(false);
   const [packages, setPackages] = useState<CustomerPackage[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [bookings, setBookings] = useState<ClassBooking[]>([]);
   const [classNames, setClassNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
-  const [pick, setPick] = useState("");
   const [busy, setBusy] = useState(false);
   const [adjusting, setAdjusting] = useState<string | null>(null);
   const [delta, setDelta] = useState("1");
@@ -38,13 +40,11 @@ export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string
   const [showLedger, setShowLedger] = useState(false);
 
   const load = useCallback(async () => {
-    const [cat, pk, lg, bk] = await Promise.all([
-      supabase.from("studio_packages").select("id, name, description, sessions_count, validity_days, price_cents, is_active, sort_order").eq("user_id", bizId).eq("is_active", true).order("sort_order").order("name"),
+    const [pk, lg, bk] = await Promise.all([
       supabase.from("customer_packages").select("id, client_id, package_id, name, sessions_total, sessions_remaining, price_cents, purchased_at, expires_at, status").eq("client_id", clientId).order("purchased_at", { ascending: false }),
       supabase.from("session_ledger").select("id, customer_package_id, booking_id, delta, reason, note, reversed_at, created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(200),
       supabase.from("bookings").select("id, starts_at, status, attendance, staff_name, class_session_id").eq("client_ref", clientId).not("class_session_id", "is", null).order("starts_at", { ascending: false }).limit(300),
     ]);
-    setCatalog((cat.data ?? []) as StudioPackage[]);
     setPackages((pk.data ?? []) as unknown as CustomerPackage[]);
     setLedger((lg.data ?? []) as unknown as LedgerEntry[]);
     const list = (bk.data ?? []) as ClassBooking[];
@@ -55,19 +55,8 @@ export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string
       setClassNames(Object.fromEntries((data ?? []).map((s) => [s.id, s.name])));
     }
     setLoading(false);
-  }, [bizId, clientId]);
+  }, [clientId]);
   useEffect(() => { setLoading(true); void load(); }, [load]);
-
-  const assign = async () => {
-    if (!pick) return;
-    setBusy(true);
-    const { error } = await supabase.rpc("studio_assign_package", { p_client_id: clientId, p_package_id: pick });
-    setBusy(false);
-    if (error) return toast.error(studioErrorMessage(error));
-    toast.success("Package added");
-    setPick("");
-    void load();
-  };
 
   const adjust = async (id: string) => {
     const n = Math.trunc(Number(delta));
@@ -78,13 +67,13 @@ export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string
     if (error) return toast.error(studioErrorMessage(error));
     toast.success("Balance updated");
     setAdjusting(null); setNote(""); setDelta("1");
-    void load();
+    void load(); onChanged();
   };
 
   const cancelPackage = async (p: CustomerPackage) => {
     const { error } = await supabase.rpc("studio_update_customer_package", { p_id: p.id, p_expires_at: p.expires_at as string, p_status: p.status === "active" ? "cancelled" : "active" });
     if (error) return toast.error(studioErrorMessage(error));
-    void load();
+    void load(); onChanged();
   };
 
   if (loading) return <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
@@ -101,24 +90,18 @@ export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string
 
   return (
     <div className="space-y-5" data-testid="client-studio-panel">
-      <div className="grid grid-cols-3 gap-3 text-center">
-        <Stat label="Purchased sessions" value={String(purchased)} />
-        <Stat label="Sessions attended" value={String(attended)} />
-        <Stat label="Remaining" value={unlimited ? "Unlimited" : String(remaining)} />
+      <div className={`grid gap-3 text-center ${packagesOn ? "grid-cols-3" : "grid-cols-1"}`}>
+        {packagesOn && <Stat label="Sessions left" value={unlimited ? "Unlimited" : String(remaining)} />}
+        <Stat label="Visits" value={String(attended)} />
+        {packagesOn && <Stat label="Sessions bought" value={String(purchased)} />}
       </div>
 
-      <div>
-        <h3 className="text-sm font-semibold mb-2">Packages</h3>
-        <div className="flex gap-2 mb-3">
-          <Select value={pick} onValueChange={setPick}>
-            <SelectTrigger className="rounded-xl flex-1" aria-label="Package to add"><SelectValue placeholder={catalog.length ? "Choose a package to add" : "Create packages in Studio → Packages first"} /></SelectTrigger>
-            <SelectContent>
-              {catalog.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} · {packageSessionsLabel(p)} · {formatMoney(p.price_cents, currency)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Button onClick={assign} disabled={!pick || busy} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add</Button>
+      {packagesOn && <div>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">Packages</h3>
+          <Button size="sm" onClick={() => setSelling(true)} className="rounded-lg"><Plus className="mr-1 h-4 w-4" /> Sell package</Button>
         </div>
-        {packages.length === 0 ? <p className="text-sm text-muted-foreground">No packages yet.</p> : (
+        {packages.length === 0 ? <p className="text-sm text-muted-foreground">No package yet.</p> : (
           <ul className="space-y-2">
             {packages.map((p) => {
               const expired = !!p.expires_at && Date.parse(p.expires_at) < now;
@@ -145,7 +128,7 @@ export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string
                       <Input type="number" aria-label="Sessions to add or remove" value={delta} onChange={(e) => setDelta(e.target.value)} className="rounded-lg" />
                       <Input placeholder="Reason (required), e.g. goodwill session" aria-label="Reason" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="rounded-lg" />
                       <Button size="sm" disabled={busy} onClick={() => adjust(p.id)} className="rounded-lg h-9">Save</Button>
-                      <p className="col-span-3 text-xs text-muted-foreground">Use a negative number to remove sessions. Every adjustment is recorded in the session history.</p>
+                      <p className="col-span-3 text-xs text-muted-foreground">Use a negative number to remove sessions. Every change is kept in the session history.</p>
                     </div>
                   )}
                 </li>
@@ -153,7 +136,7 @@ export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string
             })}
           </ul>
         )}
-      </div>
+      </div>}
 
       <div>
         <h3 className="text-sm font-semibold mb-2">Upcoming classes</h3>
@@ -183,19 +166,20 @@ export function ClientStudioPanel({ bizId, clientId, currency }: { bizId: string
         )}
       </div>
 
-      <div>
+      {packagesOn && ledger.length > 0 && <div>
         <button className="text-sm font-semibold hover:underline" onClick={() => setShowLedger((v) => !v)}>{showLedger ? "Hide" : "Show"} session history ({ledger.length})</button>
         {showLedger && (
           <ul className="mt-2 space-y-1.5 text-xs">
             {ledger.map((l) => (
               <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-                <span className="truncate">{REASON[l.reason]} · {pkgName(l.customer_package_id)}{l.note && l.reason === "manual" ? ` — ${l.note}` : ""}{l.reversed_at ? " (reversed)" : ""}</span>
+                <span className="truncate">{REASON[l.reason]} · {pkgName(l.customer_package_id)}{l.note && l.reason === "manual" ? `: ${l.note}` : ""}{l.reversed_at ? " (reversed)" : ""}</span>
                 <span className="text-muted-foreground shrink-0">{l.delta > 0 ? `+${l.delta}` : l.delta} · {format(new Date(l.created_at), "MMM d, h:mm a")}</span>
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </div>}
+      <SellPackageDialog client={selling ? client : null} suggestedId={packages[0]?.package_id} onClose={() => setSelling(false)} onSold={() => { void load(); onChanged(); }} />
     </div>
   );
 }

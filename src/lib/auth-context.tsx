@@ -24,6 +24,10 @@ export interface AccountFeatures {
   /** The owner's own choice in Settings; every other key is set by the platform admin. */
   reminders_off_by_owner?: boolean;
   multi_location_enabled?: boolean;
+  studio_packages_enabled?: boolean;
+  studio_logins_enabled?: boolean;
+  studio_commission_enabled?: boolean;
+  studio_rooms_enabled?: boolean;
 }
 
 export interface BusinessProfile {
@@ -57,6 +61,8 @@ export interface StudioRules {
   no_show_deducts?: boolean;
   cancel_cutoff_hours?: number;
   require_package?: boolean;
+  /** Instructors see phone numbers and emails of the people in their classes. */
+  instructors_see_contacts?: boolean;
 }
 
 /** A Skedjual Studios instructor login (an employee with their own account). */
@@ -93,6 +99,8 @@ interface AuthCtx {
   membership: TeamMembership | null;
   /** Set when this login belongs to a Studios instructor. */
   instructor: InstructorAccount | null;
+  /** An instructor whose access is switched off: by the studio, or with instructor accounts for the whole business. */
+  instructorOff: boolean;
   /** The business has the Skedjual Studios module turned on by the platform admin. */
   isStudio: boolean;
   permissions: TeamPermissions;
@@ -115,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [membership, setMembership] = useState<TeamMembership | null>(null);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [instructor, setInstructor] = useState<InstructorAccount | null>(null);
+  const [instructorOff, setInstructorOff] = useState(false);
 
   const loadProfile = async (uid: string) => {
     const { data } = await supabase
@@ -140,18 +149,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const m = (data ?? null) as unknown as TeamMembership | null;
     setMembership(m);
     let instr: InstructorAccount | null = null;
+    let off = false;
     if (!m) {
-      const { data: emp } = await supabase
+      const { data: emp, error: empError } = await supabase
         .from("employees")
         .select("id, name, user_id, member_id, is_active")
         .eq("member_id", uid)
         .maybeSingle();
-      if (emp && emp.is_active !== false) instr = { id: emp.id, name: emp.name, owner_id: emp.user_id };
+      // Without an answer an instructor would look like an owner with an empty business.
+      if (empError) {
+        console.error("Could not load account access", empError.code);
+        return;
+      }
+      if (emp) {
+        // The studio's profile is readable only while this person's access is on.
+        const { data: studio, error: studioError } = await supabase.from("profiles").select("id").eq("id", emp.user_id).maybeSingle();
+        if (studioError) return;
+        instr = { id: emp.id, name: emp.name, owner_id: emp.user_id };
+        off = !studio;
+      }
     }
     setInstructor(instr);
+    setInstructorOff(off);
     const ownerId = m?.owner_id ?? instr?.owner_id ?? uid;
     setBusinessId(ownerId);
-    await loadProfile(ownerId);
+    if (!off) await loadProfile(ownerId);
   };
 
   const loadAdmin = async (uid: string) => {
@@ -178,6 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsAdmin(false);
         setMembership(null);
         setInstructor(null);
+        setInstructorOff(false);
         setBusinessId(null);
       }
     });
@@ -212,7 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider
       value={{
         user, session, loading, profile, isAdmin,
-        businessId, membership, instructor, isStudio, permissions, allowedLocationIds, ownStaffId,
+        businessId, membership, instructor, instructorOff, isStudio, permissions, allowedLocationIds, ownStaffId,
         refreshProfile, signOut,
       }}
     >
