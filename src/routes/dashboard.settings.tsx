@@ -16,6 +16,7 @@ import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templa
 
 import { toast } from "sonner";
 import { ChangePassword } from "@/components/ChangePassword";
+import { StudioSettings } from "@/components/studio/StudioSettings";
 import { PeopleManager } from "@/components/people/PeopleManager";
 
 /** Every time zone the browser knows, with the business's current one always included. */
@@ -50,6 +51,7 @@ const SETTINGS_TABS = [
   { id: "business", label: "Business" },
   { id: "bookings", label: "Bookings" },
   { id: "appearance", label: "Appearance" },
+  { id: "studio", label: "Studio" },
   { id: "team", label: "People" },
   { id: "password", label: "Password" },
 ] as const;
@@ -83,7 +85,9 @@ const BOOKING_THEMES: { id: BookingTheme; label: string; hint: string; icon: typ
 
 function SettingsPage() {
   const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>("business");
-  const { user, profile, refreshProfile, businessId } = useAuth();
+  const { user, profile, refreshProfile, businessId, isStudio } = useAuth();
+  // A studio has its people on the Team page, and its rooms, locations and rules here.
+  const tabs = SETTINGS_TABS.filter((t) => t.id !== (isStudio ? "team" : "studio"));
   const bizId = businessId ?? user?.id ?? "";
   const { theme, setTheme } = useTheme();
 
@@ -237,11 +241,11 @@ function SettingsPage() {
     <div className="mx-auto w-full max-w-6xl pb-10">
       <div className="mb-7 md:mb-9">
         <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground mt-1">Manage your business, bookings, appearance, people, and password.</p>
+        <p className="text-sm text-muted-foreground mt-1">{isStudio ? "Your business, booking page and studio rules." : "Manage your business, bookings, appearance, people, and password."}</p>
       </div>
 
       <div role="tablist" aria-label="Settings" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0">
-        {SETTINGS_TABS.map((t) => (
+        {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
             className={`h-10 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${tab === t.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary"}`}>
             {t.label}
@@ -249,7 +253,9 @@ function SettingsPage() {
         ))}
       </div>
 
-      {tab === "team" ? (
+      {tab === "studio" ? (
+        <StudioSettings />
+      ) : tab === "team" ? (
         <PeopleManager />
       ) : tab === "password" ? (
         <ChangePassword />

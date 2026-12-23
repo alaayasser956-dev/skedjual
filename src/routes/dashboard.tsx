@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Navigate, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Calendar, CalendarDays, ChevronRight, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, Percent, Plus, ScanLine, Settings, Settings2, Shield, SlidersHorizontal, Ticket, Users, X } from "lucide-react";
+import { Calendar, CalendarDays, ChevronRight, Inbox, LayoutDashboard, LogOut, Menu, Plus, ScanLine, Settings, Settings2, Shield, Ticket, UserRound, Users, Wallet, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { findPage } from "@/lib/team-access";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardLayout() {
   const navigate = useNavigate();
-  const { user, profile, isAdmin, loading, signOut, refreshProfile, permissions, instructor, isStudio, membership, businessId, allowedLocationIds, ownStaffId } = useAuth();
+  const { user, profile, isAdmin, loading, signOut, refreshProfile, permissions, instructor, instructorOff, isStudio, membership, businessId, allowedLocationIds, ownStaffId } = useAuth();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const businessName = profile?.business_name || user?.email?.split("@")[0] || "Your business";
@@ -54,7 +54,7 @@ function DashboardLayout() {
   }, [user, refreshProfile]);
 
   // Instructor logins only ever see the Studios pages and their own account.
-  const offStudioPath = !!instructor && !["/dashboard/studio", "/dashboard/account"].some((p) => location.pathname.startsWith(p));
+  const offStudioPath = !!instructor && !instructorOff && !["/dashboard/studio", "/dashboard/account"].some((p) => location.pathname.startsWith(p));
   useEffect(() => {
     if (offStudioPath) void navigate({ to: "/dashboard/studio", replace: true });
   }, [offStudioPath, navigate]);
@@ -84,27 +84,51 @@ function DashboardLayout() {
     );
   }
 
+  if (!loading && instructorOff) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="glass-strong rounded-2xl p-8 max-w-md text-center">
+          <h1 className="text-2xl font-semibold tracking-tight">Your access is off</h1>
+          <p className="mt-2 text-sm text-muted-foreground">The studio has switched off your instructor account. Ask them if you think this is a mistake.</p>
+          <Button onClick={handleSignOut} variant="outline" className="mt-6 rounded-xl"><LogOut className="h-4 w-4 mr-2" /> Sign out</Button>
+        </div>
+      </div>
+    );
+  }
+
   const features = profile?.features ?? {};
   // Classes are bookings, so the Studio pages follow the Bookings section.
   const studioStaff = isStudio && (!!instructor || (permissions.bookings === true && ownStaffId === null));
-  const baseItems = [
-    { to: "/dashboard" as const, label: "Today", icon: LayoutDashboard, exact: true, show: permissions.overview !== false },
-    { to: "/dashboard/bookings" as const, label: "Bookings", icon: Calendar, exact: false, show: features.bookings_enabled !== false && permissions.bookings !== false },
-    { to: "/dashboard/scan" as const, label: "Scan QR", icon: ScanLine, exact: false, show: features.qr_enabled !== false && permissions.scan !== false },
-    { to: "/dashboard/clients" as const, label: "Clients", icon: Users, exact: false, show: features.clients_enabled !== false && permissions.clients !== false },
-    { to: "/dashboard/services" as const, label: "Services", icon: Settings2, exact: false, show: features.services_enabled !== false && permissions.services !== false },
-    { to: "/dashboard/leads" as const, label: "Lead form", icon: Inbox, exact: false, show: profile?.lead_form_enabled === true && (!membership || membership.access === "full") },
-    { to: "/dashboard/settings" as const, label: "Settings", icon: Settings, exact: false, show: permissions.settings !== false },
+  const today = { to: "/dashboard" as const, label: "Today", icon: LayoutDashboard, exact: true, show: permissions.overview !== false };
+  const bookings = { to: "/dashboard/bookings" as const, label: "Bookings", icon: Calendar, exact: false, show: features.bookings_enabled !== false && permissions.bookings !== false };
+  const scan = { to: "/dashboard/scan" as const, label: "Scan QR", icon: ScanLine, exact: false, show: features.qr_enabled !== false && permissions.scan !== false };
+  const clients = { to: "/dashboard/clients" as const, label: "Clients", icon: Users, exact: false, show: features.clients_enabled !== false && permissions.clients !== false };
+  const services = { to: "/dashboard/services" as const, label: "Services", icon: Settings2, exact: false, show: features.services_enabled !== false && permissions.services !== false };
+  const leads = { to: "/dashboard/leads" as const, label: "Lead form", icon: Inbox, exact: false, show: profile?.lead_form_enabled === true && (!membership || membership.access === "full") };
+  const settings = { to: "/dashboard/settings" as const, label: "Settings", icon: Settings, exact: false, show: permissions.settings !== false };
+  const schedule = { to: "/dashboard/studio/classes" as const, label: "Schedule", icon: CalendarDays, exact: false, show: studioStaff };
+  const studioPages = [
+    { ...today, show: today.show && studioStaff },
+    schedule,
+    clients,
+    { to: "/dashboard/studio/packages" as const, label: "Packages", icon: Ticket, exact: false, show: studioStaff && features.studio_packages_enabled !== false },
+    { to: "/dashboard/studio/team" as const, label: "Team", icon: UserRound, exact: false, show: permissions.settings !== false },
+    leads,
+    settings,
   ];
-  const studioItems = [
-    { to: "/dashboard/studio" as const, label: "Studio", icon: Dumbbell, exact: true, show: studioStaff },
-    { to: "/dashboard/studio/classes" as const, label: "Classes", icon: CalendarDays, exact: false, show: studioStaff },
-    { to: "/dashboard/studio/packages" as const, label: "Packages", icon: Ticket, exact: false, show: studioStaff && !instructor },
-    { to: "/dashboard/studio/commissions" as const, label: "Commissions", icon: Percent, exact: false, show: studioStaff && !allowedLocationIds },
-    { to: "/dashboard/studio/setup" as const, label: "Studio setup", icon: SlidersHorizontal, exact: false, show: isStudio && !instructor && permissions.settings !== false },
+  // Opened from Schedule and Today. Someone who can only scan still needs it in the menu.
+  const studioLinked = [{ ...bookings, show: bookings.show }, ...(studioStaff && today.show ? [scan] : [])];
+  const instructorPages = [
+    { to: "/dashboard/studio" as const, label: "Today", icon: LayoutDashboard, exact: true, show: isStudio },
+    { ...schedule, show: isStudio },
+    { to: "/dashboard/studio/clients" as const, label: "Clients", icon: Users, exact: false, show: isStudio },
+    { to: "/dashboard/studio/earnings" as const, label: "Earnings", icon: Wallet, exact: false, show: isStudio && features.studio_commission_enabled !== false },
   ];
-  const pages = instructor ? studioItems : [...baseItems.slice(0, 1), ...studioItems, ...baseItems.slice(1)];
-  const navItems = pages.filter((i) => i.show);
+  const menuPages = instructor ? instructorPages
+    : isStudio ? [...studioPages, ...(studioStaff ? [] : [bookings]), ...(studioLinked.includes(scan) ? [] : [scan])]
+    : [today, bookings, scan, clients, services, leads, settings];
+  const pages = instructor || !isStudio ? menuPages : [...menuPages, ...studioLinked, { ...services, show: false }];
+  const navItems = menuPages.filter((i) => i.show);
   // A page that is not in the menu can't be opened by its address either.
   const page = findPage(pages, location.pathname);
   const blocked = !!businessId && !!profile && !!page && !page.show;
@@ -115,9 +139,11 @@ function DashboardLayout() {
 
 
   // Phone bottom bar: the pages used most, a + for a new booking, and the full menu under More.
-  const barItems = instructor ? navItems.slice(0, 3) : navItems.filter((i) => ["/dashboard", "/dashboard/bookings", "/dashboard/clients"].includes(i.to));
-  const canAddBooking = !instructor && navItems.some((i) => i.to === "/dashboard/bookings");
-  const isActive = (i: { to: string; exact: boolean }) => (i.exact ? location.pathname === i.to : location.pathname.startsWith(i.to));
+  const barItems = instructor ? navItems : navItems.filter((i) => ["/dashboard", isStudio ? "/dashboard/studio/classes" : "/dashboard/bookings", "/dashboard/clients"].includes(i.to));
+  const canAdd = !instructor && navItems.some((i) => i.to === (isStudio ? "/dashboard/studio/classes" : "/dashboard/bookings"));
+  // A studio's list of bookings belongs to its Schedule.
+  const activePath = isStudio && studioStaff && location.pathname.startsWith("/dashboard/bookings") ? "/dashboard/studio/classes" : location.pathname;
+  const isActive = (i: { to: string; exact: boolean }) => (i.exact ? activePath === i.to : activePath.startsWith(i.to));
   const barTab = (item: (typeof navItems)[number]) => (
     <Link key={item.to} to={item.to} aria-current={isActive(item) ? "page" : undefined}
       className={`flex min-w-0 flex-1 flex-col items-center gap-1 pb-1.5 pt-2 text-[11px] font-medium ${isActive(item) ? "text-foreground" : "text-muted-foreground"}`}>
@@ -126,13 +152,13 @@ function DashboardLayout() {
     </Link>
   );
 
-  const currentLabel = navItems.find((i) => (i.exact ? location.pathname === i.to : location.pathname.startsWith(i.to)))?.label
+  const currentLabel = navItems.find(isActive)?.label ?? (page?.show ? page.label : null)
     ?? (location.pathname.startsWith("/dashboard/account") ? "Your account" : "Dashboard");
 
   const NavLinks = ({ onNav }: { onNav?: () => void }) => (
     <nav className="space-y-1.5">
       {navItems.map((item) => {
-        const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to);
+        const active = isActive(item);
         return (
           <Link
             key={item.to}
@@ -218,8 +244,8 @@ function DashboardLayout() {
         <nav aria-label="Main" className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-md items-stretch px-2">
             {barItems.slice(0, 2).map(barTab)}
-            {canAddBooking && (
-              <Link to="/dashboard/bookings" search={{ add: true }} aria-label="Add booking" className="flex flex-1 items-center justify-center">
+            {canAdd && (
+              <Link {...(isStudio ? { to: "/dashboard/studio/classes" as const } : { to: "/dashboard/bookings" as const })} search={{ add: true }} aria-label={isStudio ? "Add class" : "Add booking"} className="flex flex-1 items-center justify-center">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><Plus className="h-5 w-5" /></span>
               </Link>
             )}

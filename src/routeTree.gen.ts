@@ -44,9 +44,10 @@ import { Route as ApiPublicContactRouteImport } from './routes/api/public/contac
 import { Route as ApiPublicLeadsRouteImport } from './routes/api/public/leads'
 import { Route as DashboardStudioIndexRouteImport } from './routes/dashboard.studio.index'
 import { Route as DashboardStudioClassesRouteImport } from './routes/dashboard.studio.classes'
-import { Route as DashboardStudioCommissionsRouteImport } from './routes/dashboard.studio.commissions'
+import { Route as DashboardStudioClientsRouteImport } from './routes/dashboard.studio.clients'
+import { Route as DashboardStudioEarningsRouteImport } from './routes/dashboard.studio.earnings'
 import { Route as DashboardStudioPackagesRouteImport } from './routes/dashboard.studio.packages'
-import { Route as DashboardStudioSetupRouteImport } from './routes/dashboard.studio.setup'
+import { Route as DashboardStudioTeamRouteImport } from './routes/dashboard.studio.team'
 import { Route as ApiPublicBookingsCancelRouteImport } from './routes/api/public/bookings.cancel'
 import { Route as ApiPublicBookingsTicketRouteImport } from './routes/api/public/bookings.ticket'
 import { Route as ApiPublicHooksBrevoEventsRouteImport } from './routes/api/public/hooks/brevo-events'
@@ -228,20 +229,24 @@ const DashboardStudioClassesRoute = DashboardStudioClassesRouteImport.update({
   path: '/studio/classes',
   getParentRoute: () => DashboardRoute,
 } as any)
-const DashboardStudioCommissionsRoute =
-  DashboardStudioCommissionsRouteImport.update({
-    id: '/studio/commissions',
-    path: '/studio/commissions',
-    getParentRoute: () => DashboardRoute,
-  } as any)
+const DashboardStudioClientsRoute = DashboardStudioClientsRouteImport.update({
+  id: '/studio/clients',
+  path: '/studio/clients',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardStudioEarningsRoute = DashboardStudioEarningsRouteImport.update({
+  id: '/studio/earnings',
+  path: '/studio/earnings',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardStudioPackagesRoute = DashboardStudioPackagesRouteImport.update({
   id: '/studio/packages',
   path: '/studio/packages',
   getParentRoute: () => DashboardRoute,
 } as any)
-const DashboardStudioSetupRoute = DashboardStudioSetupRouteImport.update({
-  id: '/studio/setup',
-  path: '/studio/setup',
+const DashboardStudioTeamRoute = DashboardStudioTeamRouteImport.update({
+  id: '/studio/team',
+  path: '/studio/team',
   getParentRoute: () => DashboardRoute,
 } as any)
 const ApiPublicBookingsCancelRoute = ApiPublicBookingsCancelRouteImport.update({
@@ -306,9 +311,10 @@ export interface FileRoutesByFullPath {
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
-  '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
+  '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
+  '/dashboard/studio/earnings': typeof DashboardStudioEarningsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
-  '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
+  '/dashboard/studio/team': typeof DashboardStudioTeamRoute
   '/admin/accounts/': typeof AdminAccountsIndexRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
@@ -349,9 +355,10 @@ export interface FileRoutesByTo {
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
-  '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
+  '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
+  '/dashboard/studio/earnings': typeof DashboardStudioEarningsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
-  '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
+  '/dashboard/studio/team': typeof DashboardStudioTeamRoute
   '/admin/accounts': typeof AdminAccountsIndexRoute
   '/dashboard/studio': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
@@ -395,9 +402,10 @@ export interface FileRoutesById {
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
-  '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
+  '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
+  '/dashboard/studio/earnings': typeof DashboardStudioEarningsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
-  '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
+  '/dashboard/studio/team': typeof DashboardStudioTeamRoute
   '/admin/accounts/': typeof AdminAccountsIndexRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
@@ -442,9 +450,10 @@ export interface FileRouteTypes {
     | '/api/public/contact'
     | '/api/public/leads'
     | '/dashboard/studio/classes'
-    | '/dashboard/studio/commissions'
+    | '/dashboard/studio/clients'
+    | '/dashboard/studio/earnings'
     | '/dashboard/studio/packages'
-    | '/dashboard/studio/setup'
+    | '/dashboard/studio/team'
     | '/admin/accounts/'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
@@ -485,9 +494,10 @@ export interface FileRouteTypes {
     | '/api/public/contact'
     | '/api/public/leads'
     | '/dashboard/studio/classes'
-    | '/dashboard/studio/commissions'
+    | '/dashboard/studio/clients'
+    | '/dashboard/studio/earnings'
     | '/dashboard/studio/packages'
-    | '/dashboard/studio/setup'
+    | '/dashboard/studio/team'
     | '/admin/accounts'
     | '/dashboard/studio'
     | '/api/public/bookings/cancel'
@@ -530,9 +540,10 @@ export interface FileRouteTypes {
     | '/api/public/contact'
     | '/api/public/leads'
     | '/dashboard/studio/classes'
-    | '/dashboard/studio/commissions'
+    | '/dashboard/studio/clients'
+    | '/dashboard/studio/earnings'
     | '/dashboard/studio/packages'
-    | '/dashboard/studio/setup'
+    | '/dashboard/studio/team'
     | '/admin/accounts/'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
@@ -816,11 +827,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardStudioClassesRouteImport
       parentRoute: typeof DashboardRoute
     }
-    '/dashboard/studio/commissions': {
-      id: '/dashboard/studio/commissions'
-      path: '/studio/commissions'
-      fullPath: '/dashboard/studio/commissions'
-      preLoaderRoute: typeof DashboardStudioCommissionsRouteImport
+    '/dashboard/studio/clients': {
+      id: '/dashboard/studio/clients'
+      path: '/studio/clients'
+      fullPath: '/dashboard/studio/clients'
+      preLoaderRoute: typeof DashboardStudioClientsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/studio/earnings': {
+      id: '/dashboard/studio/earnings'
+      path: '/studio/earnings'
+      fullPath: '/dashboard/studio/earnings'
+      preLoaderRoute: typeof DashboardStudioEarningsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/studio/packages': {
@@ -830,11 +848,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardStudioPackagesRouteImport
       parentRoute: typeof DashboardRoute
     }
-    '/dashboard/studio/setup': {
-      id: '/dashboard/studio/setup'
-      path: '/studio/setup'
-      fullPath: '/dashboard/studio/setup'
-      preLoaderRoute: typeof DashboardStudioSetupRouteImport
+    '/dashboard/studio/team': {
+      id: '/dashboard/studio/team'
+      path: '/studio/team'
+      fullPath: '/dashboard/studio/team'
+      preLoaderRoute: typeof DashboardStudioTeamRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/api/public/bookings/cancel': {
@@ -905,9 +923,10 @@ interface DashboardRouteChildren {
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
   DashboardStudioClassesRoute: typeof DashboardStudioClassesRoute
-  DashboardStudioCommissionsRoute: typeof DashboardStudioCommissionsRoute
+  DashboardStudioClientsRoute: typeof DashboardStudioClientsRoute
+  DashboardStudioEarningsRoute: typeof DashboardStudioEarningsRoute
   DashboardStudioPackagesRoute: typeof DashboardStudioPackagesRoute
-  DashboardStudioSetupRoute: typeof DashboardStudioSetupRoute
+  DashboardStudioTeamRoute: typeof DashboardStudioTeamRoute
   DashboardStudioIndexRoute: typeof DashboardStudioIndexRoute
 }
 
@@ -921,9 +940,10 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardIndexRoute: DashboardIndexRoute,
   DashboardStudioClassesRoute: DashboardStudioClassesRoute,
-  DashboardStudioCommissionsRoute: DashboardStudioCommissionsRoute,
+  DashboardStudioClientsRoute: DashboardStudioClientsRoute,
+  DashboardStudioEarningsRoute: DashboardStudioEarningsRoute,
   DashboardStudioPackagesRoute: DashboardStudioPackagesRoute,
-  DashboardStudioSetupRoute: DashboardStudioSetupRoute,
+  DashboardStudioTeamRoute: DashboardStudioTeamRoute,
   DashboardStudioIndexRoute: DashboardStudioIndexRoute,
 }
 

@@ -6,6 +6,7 @@ export type AdminAccount = Database["public"]["Functions"]["admin_account_summar
 export const FEATURE_KEYS = [
   "bookings_enabled", "services_enabled", "clients_enabled", "qr_enabled", "multi_location_enabled",
   "send_email_enabled", "send_message_enabled", "email_confirmations_enabled", "email_reminders_enabled",
+  "studio_packages_enabled", "studio_logins_enabled", "studio_commission_enabled", "studio_rooms_enabled",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
@@ -19,7 +20,7 @@ export type AccountOption =
  * What a business can use. The database and the email code enforce these, except the two "Send" buttons,
  * which only open the owner's own email or WhatsApp app.
  */
-export const FEATURE_GROUPS: { title: string; items: { key: FeatureKey; label: string; hint: string }[] }[] = [
+export const FEATURE_GROUPS: { title: string; studioOnly?: boolean; items: { key: FeatureKey; label: string; hint: string }[] }[] = [
   {
     title: "Dashboard",
     items: [
@@ -37,6 +38,16 @@ export const FEATURE_GROUPS: { title: string; items: { key: FeatureKey; label: s
       { key: "email_reminders_enabled", label: "Email reminders", hint: "Email clients before their booking." },
       { key: "send_email_enabled", label: "Send email button", hint: "Shown on each client." },
       { key: "send_message_enabled", label: "Send WhatsApp button", hint: "Shown on each client." },
+    ],
+  },
+  {
+    title: "Studio",
+    studioOnly: true,
+    items: [
+      { key: "studio_packages_enabled", label: "Packages", hint: "Sell packages and count sessions. Off hides them and keeps what clients have." },
+      { key: "studio_logins_enabled", label: "Instructor accounts", hint: "Instructors sign in to see their own classes and clients." },
+      { key: "studio_commission_enabled", label: "Commission", hint: "Pay rates, instructor pay and the Earnings page." },
+      { key: "studio_rooms_enabled", label: "Rooms", hint: "Give classes a room that limits their spots." },
     ],
   },
 ];

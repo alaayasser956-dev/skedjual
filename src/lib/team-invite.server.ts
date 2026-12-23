@@ -10,6 +10,21 @@ const VALID_DAYS = 7;
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
+/** Who a login belongs to: someone on the team, or a Studio instructor. */
+async function findPerson(admin: Admin, memberId: string) {
+  const { data: member } = await admin.from("team_members").select("email, full_name, owner_id, invite_pending").eq("member_id", memberId).maybeSingle();
+  if (member) return { email: member.email, name: member.full_name ?? "", ownerId: member.owner_id, pending: member.invite_pending };
+  const { data: instructor } = await admin.from("employees").select("email, name, user_id, invite_pending").eq("member_id", memberId).maybeSingle();
+  return instructor?.email ? { email: instructor.email, name: instructor.name, ownerId: instructor.user_id, pending: instructor.invite_pending } : null;
+}
+
+/** The person chose a password: their links stop working and they no longer count as invited. */
+export async function markJoined(admin: Admin, memberId: string) {
+  await admin.from("team_invites").delete().eq("member_id", memberId);
+  await admin.from("team_members").update({ invite_pending: false }).eq("member_id", memberId);
+  await admin.from("employees").update({ invite_pending: false }).eq("member_id", memberId);
+}
+
 /**
  * Makes a new link for choosing a password and optionally emails it. Only its hash is stored, and a
  * person has one link at a time. The link is returned so the owner can also send it on WhatsApp.
@@ -22,18 +37,18 @@ export async function issueTeamLink(admin: Admin, ownerId: string, memberId: str
   if (error) throw new Response("Could not create the link. Please try again.", { status: 500 });
   const link = `${process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com"}/join?t=${token}`;
 
-  const [{ data: member }, { data: business }] = await Promise.all([
-    admin.from("team_members").select("email, full_name, invite_pending").eq("member_id", memberId).maybeSingle(),
+  const [person, { data: business }] = await Promise.all([
+    findPerson(admin, memberId),
     admin.from("profiles").select("business_name").eq("id", ownerId).maybeSingle(),
   ]);
-  if (member?.invite_pending) await admin.from("team_members").update({ invited_at: new Date().toISOString() }).eq("member_id", memberId);
-  if (!email || !member) return { link, sent: false };
+  if (person?.pending) await admin.from("team_members").update({ invited_at: new Date().toISOString() }).eq("member_id", memberId);
+  if (!email || !person) return { link, sent: false };
   const result = await sendAppEmail({
     templateName: "team-invite",
-    recipientEmail: member.email,
+    recipientEmail: person.email,
     businessId: ownerId,
     idempotencyKey: `team-invite-${hash(token).slice(0, 24)}`,
-    templateData: { businessName: business?.business_name || "Skedjual", name: member.full_name ?? "", email: member.email, link, joined: !member.invite_pending, validDays: VALID_DAYS },
+    templateData: { businessName: business?.business_name || "Skedjual", name: person.name, email: person.email, link, joined: !person.pending, validDays: VALID_DAYS },
   });
   return { link, sent: result.success };
 }
@@ -41,8 +56,8 @@ export async function issueTeamLink(admin: Admin, ownerId: string, memberId: str
 export async function findInvite(admin: Admin, token: string) {
   const { data: invite } = await admin.from("team_invites").select("member_id, expires_at").eq("token_hash", hash(token)).maybeSingle();
   if (!invite || Date.parse(invite.expires_at) <= Date.now()) return null;
-  const { data: member } = await admin.from("team_members").select("email, owner_id, invite_pending").eq("member_id", invite.member_id).maybeSingle();
-  if (!member) return null;
-  const { data: business } = await admin.from("profiles").select("business_name").eq("id", member.owner_id).maybeSingle();
-  return { memberId: invite.member_id, email: member.email, businessName: business?.business_name || "your team", joined: !member.invite_pending };
+  const person = await findPerson(admin, invite.member_id);
+  if (!person) return null;
+  const { data: business } = await admin.from("profiles").select("business_name").eq("id", person.ownerId).maybeSingle();
+  return { memberId: invite.member_id, email: person.email, businessName: business?.business_name || "your team", joined: !person.pending };
 }

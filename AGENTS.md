@@ -21,6 +21,10 @@
 
 - Skedjual Studios is a per-business module (`profiles.business_module`, changeable only by platform admins via the profile trigger); gate Studio UI with `StudioGate` and enforce access in the database with `is_studio_staff` / `can_manage_studio_session`, because hidden navigation alone is bypassable.
 - Class enrolments are `bookings` rows with `class_session_id`; create, move and mark them only through the `studio_*` database functions (capacity lock, attendance, session ledger), because direct writes would allow overbooking and double session deductions.
+- Instructor pay comes only from `studio_class_pay`, which uses the rate in `studio_pay_rates` on the day of the class; change a rate with `studio_set_pay_rate` and record payment with `studio_mark_paid`, because editing a rate in place would rewrite past months. Owners, managers and the instructor themselves see pay, nobody else.
+- Instructors read clients and attendance through `studio_class_roster` / `studio_my_clients`, never `bookings` or `imported_clients` directly, because those functions hide phone and email unless the owner allows it.
+- Cancel or move a class through `studioCancelClass` / `studioNotifyClassMoved` in `src/lib/studio.functions.ts`, so everyone booked gets an email.
+- The Studio admin switches (`studio_packages_enabled`, `studio_logins_enabled`, `studio_commission_enabled`, `studio_rooms_enabled`) are on unless `false`; a switch hides and blocks the feature but never deletes its data. Test: `src/lib/studio-flow.test.sql`.
 - Instructors are `employees` with a server-set `member_id` login, never team members, because team membership grants access to all of a business's bookings and clients.
 - The lead form is gated by admin-only `profiles.lead_form_enabled` (profile trigger); submissions are written only by `/api/public/leads` with the service role and emailed to recipients read from `lead_forms`, never from the request, because the form must not become an email relay or be self-enabled.
 

@@ -6,10 +6,11 @@ import { findLeadMeetings } from "./lead-meetings.server";
 /**
  * Server-only: send the confirmation (or reschedule confirmation) email for a
  * booking plus the owner/team/employee notifications. Callers MUST already have
- * proven the right to trigger it; this helper trusts its caller.
+ * proven the right to trigger it; this helper trusts its caller. With `clientOnly`
+ * the business is not told, for changes it made itself to a whole class.
  */
-export async function deliverBookingConfirmation(supabase: SupabaseClient<any, any, any>, bookingId: string, rescheduled: boolean) {
-  await notifyTeamForBooking(supabase, bookingId, rescheduled ? "updated" : "created");
+export async function deliverBookingConfirmation(supabase: SupabaseClient<any, any, any>, bookingId: string, rescheduled: boolean, clientOnly = false) {
+  if (!clientOnly) await notifyTeamForBooking(supabase, bookingId, rescheduled ? "updated" : "created");
 
   const { data: booking } = await supabase
     .from("bookings")
@@ -30,11 +31,9 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     return { sent: false, reason: "disabled_by_admin" };
   }
 
-  const { data: serviceRow } = await supabase
-    .from("services")
-    .select("name, staff_members, has_duration, has_time")
-    .eq("id", booking.service_id)
-    .maybeSingle();
+  const { data: serviceRow } = booking.service_id
+    ? await supabase.from("services").select("name, staff_members, has_duration, has_time").eq("id", booking.service_id).maybeSingle()
+    : { data: null };
   // Studio class bookings have no service; name the class instead.
   const { data: classRow } = !serviceRow && booking.class_session_id
     ? await supabase.from("class_sessions").select("name").eq("id", booking.class_session_id).maybeSingle()
@@ -105,6 +104,8 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       rescheduled,
     },
   });
+
+  if (clientOnly) return { sent: result.success };
 
   const notifyData = {
     businessName: profile?.business_name || "your business",

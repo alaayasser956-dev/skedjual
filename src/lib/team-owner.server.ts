@@ -56,3 +56,20 @@ export async function accessRow(admin: Admin, ownerId: string, data: {
     booking_emails_enabled: data.bookingEmailsEnabled,
   };
 }
+
+/** Creates a login nobody knows the password of; the person chooses one through their invitation. */
+export async function createLogin(admin: Pick<SupabaseClient<Database>, "from" | "auth">, email: string, name: string) {
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email,
+    password: `${crypto.randomUUID()}${crypto.randomUUID()}`,
+    email_confirm: false,
+    user_metadata: { full_name: name },
+  });
+  if (error || !created.user) {
+    const taken = error?.code === "email_exists" || /already/i.test(error?.message ?? "");
+    throw new Response(taken ? "This email already has a Skedjual account. Use a different one." : error?.message ?? "Could not create this account", { status: 400 });
+  }
+  // They sign in against the owner's business, so keep their own profile row out of the approval queue.
+  await admin.from("profiles").update({ approval_status: "approved", is_active: true, full_name: name || null }).eq("id", created.user.id);
+  return created.user.id;
+}

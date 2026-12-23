@@ -55,7 +55,8 @@ async function writeLog(
  */
 export async function sendAppEmail(params: SendAppEmailParams) {
   const recipient = params.recipientEmail?.trim().toLowerCase();
-  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+  // Class clients without an email carry a placeholder address at skedjual.local.
+  if (!recipient || recipient.endsWith("@skedjual.local") || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
     return { success: false, reason: "invalid_email" as const };
   }
 

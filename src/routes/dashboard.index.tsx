@@ -20,12 +20,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import { addMinutes, differenceInMinutes, endOfDay, format, isToday, isTomorrow, subDays, startOfDay } from "date-fns";
 import { BookingStatusBadge } from "@/components/BookingStatusBadge";
+import { StudioToday } from "@/components/studio/StudioToday";
 import { useBookingStatus } from "@/lib/use-booking-status";
 import { formatMoney } from "@/lib/currency";
 
 export const Route = createFileRoute("/dashboard/")({
-  component: DashboardOverview,
+  component: TodayPage,
 });
+
+/** A studio's day is its classes; everyone else's is their bookings. */
+function TodayPage() {
+  const { isStudio } = useAuth();
+  return isStudio ? <StudioToday /> : <DashboardOverview />;
+}
 
 interface BookingRow {
   id: string;

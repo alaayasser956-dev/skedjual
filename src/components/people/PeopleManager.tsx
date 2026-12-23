@@ -8,6 +8,9 @@ import { demoAware } from "@/lib/demo/demo-mode";
 import { demoActions } from "@/lib/demo/mock-supabase";
 import { fetchEmployees, removeEmployeeFromServices, type Employee } from "@/lib/employees";
 import { mergePeople, roleOf, TEAM_ROLES, type Person } from "@/lib/team-access";
+import { studioRemoveInstructorLogin, studioSendInstructorLink } from "@/lib/studio.functions";
+import { currentRate, fetchPayRates, type PayRate } from "@/lib/studio";
+import { rateLabel } from "@/components/studio/pay";
 import { teamDeleteMember as realDelete, teamSendLink as realSendLink } from "@/lib/team.functions";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -21,8 +24,11 @@ const teamSendLink = demoAware(realSendLink, demoActions.teamSendLink as never);
 export type BusinessPerson = Person<Employee, TeamMembership>;
 
 /** Everyone in the business: who clients book with, who signs in, or both. */
-export function PeopleManager() {
-  const { user, profile, businessId, membership } = useAuth();
+export function PeopleManager({ onChanged }: { onChanged?: () => void } = {}) {
+  const { user, profile, businessId, membership, isStudio } = useAuth();
+  const payOn = isStudio && profile?.features?.studio_commission_enabled !== false;
+  const loginsOn = isStudio && profile?.features?.studio_logins_enabled !== false;
+  const [rates, setRates] = useState<PayRate[]>([]);
   const bizId = businessId ?? user?.id ?? "";
   // Only the owner manages sign-ins; a manager edits who takes bookings.
   const isOwner = !membership;
@@ -46,19 +52,21 @@ export function PeopleManager() {
     if (error) toast.error("Couldn't load who can sign in. Refresh to try again.");
     setPeople(mergePeople(employees, (logins ?? []) as unknown as TeamMembership[]));
     setLocations(locs ?? []);
+    if (payOn) setRates(await fetchPayRates(bizId));
     setLoading(false);
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void load(); }, [bizId, isOwner]);
+  useEffect(() => { void load(); }, [bizId, isOwner, payOn]);
 
   const sendLink = async (p: BusinessPerson, email: boolean) => {
-    if (!p.login) return;
-    const joined = !p.login.invite_pending;
+    const instructor = !p.login && p.employee?.member_id ? p.employee : null;
+    if (!p.login && !instructor) return;
+    const joined = !(p.login ?? instructor)?.invite_pending;
     try {
-      const res = await callServer(teamSendLink({ data: { memberId: p.login.member_id, email } }));
-      if (email && res.sent) toast.success(joined ? `Password link sent to ${p.login.email}` : `Invitation sent to ${p.login.email}`);
+      const res = await callServer(p.login ? teamSendLink({ data: { memberId: p.login.member_id, email } }) : studioSendInstructorLink({ data: { employeeId: instructor!.id, email } }));
+      if (email && res.sent) toast.success(joined ? `Password link sent to ${p.email}` : `Invitation sent to ${p.email}`);
       else {
-        if (email) toast.error(`We couldn't email ${p.login.email}. Send them the link yourself.`);
+        if (email) toast.error(`We couldn't email ${p.email}. Send them the link yourself.`);
         setLink({ name: p.name, url: res.link, joined });
       }
     } catch (err) {
@@ -70,6 +78,7 @@ export function PeopleManager() {
     setBusy(true);
     try {
       if (p.login) await callServer(teamDeleteMember({ data: { memberId: p.login.member_id } }));
+      if (p.employee?.member_id) await callServer(studioRemoveInstructorLogin({ data: { employeeId: p.employee.id } }));
       if (p.employee) {
         const { error } = await supabase.from("employees").delete().eq("id", p.employee.id);
         if (error) throw new Error(error.message);
@@ -82,6 +91,7 @@ export function PeopleManager() {
     }
     setBusy(false);
     void load();
+    onChanged?.();
   };
 
   /** What this person does here, in one line. */
@@ -91,8 +101,9 @@ export function PeopleManager() {
       parts.push(TEAM_ROLES.find((r) => r.id === roleOf(p.login!))!.label);
       const ids = p.login.access === "custom" ? p.login.location_ids ?? [] : [];
       if (ids.length > 0) parts.push(ids.map((id) => locations.find((l) => l.id === id)?.name ?? "Deleted location").join(", "));
-    } else if (p.employee?.member_id) parts.push("Instructor");
-    if (p.employee) parts.push(p.employee.is_active ? "Takes bookings" : "Not taking bookings");
+    } else if (p.employee?.member_id) parts.push(!p.employee.is_active || (isStudio && !loginsOn) ? "Instructor, sign-in is off" : "Instructor");
+    if (p.employee) parts.push(isStudio ? (p.employee.is_active ? "Teaches classes" : "Not teaching") : p.employee.is_active ? "Takes bookings" : "Not taking bookings");
+    if (payOn && p.employee?.is_active) parts.push(rateLabel(currentRate(rates, p.employee.id, new Date().toLocaleDateString("en-CA")), profile?.currency ?? "USD"));
     if (isOwner && !p.login && !p.employee?.member_id) parts.push("Can't sign in");
     return parts.join(" · ");
   };
@@ -104,7 +115,7 @@ export function PeopleManager() {
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-medium">{p.name}</span>
-            {p.login?.invite_pending && <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium">Invited</span>}
+            {(p.login ?? p.employee)?.invite_pending && <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium">Invited</span>}
           </span>
           <span className="block text-xs text-muted-foreground sm:truncate">{summary(p)}</span>
         </span>
@@ -116,7 +127,7 @@ export function PeopleManager() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => setForm({ person: p })}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-          {p.login && (p.login.invite_pending ? (
+          {isOwner && (p.login || (loginsOn && p.employee?.member_id)) && ((p.login ?? p.employee)?.invite_pending ? (
             <>
               <DropdownMenuItem onSelect={() => void sendLink(p, true)}><Mail className="mr-2 h-4 w-4" /> Send invitation again</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void sendLink(p, false)}><Copy className="mr-2 h-4 w-4" /> Get invitation link</DropdownMenuItem>
@@ -124,7 +135,7 @@ export function PeopleManager() {
           ) : (
             <DropdownMenuItem onSelect={() => void sendLink(p, true)}><KeyRound className="mr-2 h-4 w-4" /> Send new password link</DropdownMenuItem>
           ))}
-          {(isOwner || p.employee) && !p.employee?.member_id && (
+          {(isOwner || (p.employee && !p.employee.member_id)) && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setRemoving(p)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Remove</DropdownMenuItem>
@@ -140,7 +151,7 @@ export function PeopleManager() {
       <div className="mb-4 flex items-start justify-between gap-3 px-1 sm:px-2">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">People</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Who clients book with, and who can sign in.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{isStudio ? "Who teaches your classes, and who can sign in." : "Who clients book with, and who can sign in."}</p>
         </div>
         <Button type="button" onClick={() => setForm({ person: null })} className="shrink-0 rounded-xl"><Plus className="mr-1 h-4 w-4" /> Add person</Button>
       </div>
@@ -160,7 +171,7 @@ export function PeopleManager() {
             </li>
           )}
           {people.map(row)}
-          {people.length === 0 && <li className="px-2.5 py-6 text-sm text-muted-foreground">Add the people you work with. They can take bookings, sign in, or both.</li>}
+          {people.length === 0 && <li className="px-2.5 py-6 text-sm text-muted-foreground">{isStudio ? "Add your instructors and the people at your front desk." : "Add the people you work with. They can take bookings, sign in, or both."}</li>}
         </ul>
       )}
 
@@ -170,7 +181,8 @@ export function PeopleManager() {
           bizId={bizId}
           isOwner={isOwner}
           locations={locations}
-          onClose={() => { setForm(null); void load(); }}
+          rate={form.person?.employee ? currentRate(rates, form.person.employee.id, new Date().toLocaleDateString("en-CA")) : null}
+          onClose={() => { setForm(null); void load(); onChanged?.(); }}
           onLink={setLink}
         />
       )}
@@ -181,7 +193,7 @@ export function PeopleManager() {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {[removing?.login && "They lose access right away.", removing?.employee && "They come off every service.", "Past bookings stay."].filter(Boolean).join(" ")}
+              {[(removing?.login || removing?.employee?.member_id) && "They lose access right away.", removing?.employee && (isStudio ? "Their classes stay without an instructor, and their pay history is deleted. To keep it, turn off \"Teaches classes\" instead." : "They come off every service."), "Past bookings stay."].filter(Boolean).join(" ")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -68,7 +68,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const { data: booking } = await supabase
       .from("bookings")
-      .select("id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes")
+      .select("id, user_id, service_id, class_session_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!booking || !booking.customer_email) return { sent: false, reason: "not_found" };
@@ -84,11 +84,9 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
     const { canSendReminder } = await import("@/lib/account-security");
     if (!canSendReminder(profile)) return { sent: false, reason: "turned_off" };
 
-    const { data: service } = await supabase
-      .from("services")
-      .select("name")
-      .eq("id", booking.service_id)
-      .maybeSingle();
+    const { data: service } = booking.service_id
+      ? await supabase.from("services").select("name").eq("id", booking.service_id).maybeSingle()
+      : { data: null };
 
     const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
     const start = new Date(booking.starts_at);
@@ -102,6 +100,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
     });
 
     const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
+    const { className } = await import("@/lib/email/class-name.server");
     const isLeadMeeting = (await findLeadMeetings(supabase, [booking])).has(booking.id);
 
     const result = await sendAppEmail({
@@ -113,7 +112,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
         businessName: profile?.business_name || "Skedjual",
         businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
         customerName: booking.customer_name,
-        serviceName: service?.name || "your appointment",
+        serviceName: service?.name || (await className(supabase, booking.class_session_id)) || "your appointment",
         dateText,
         timeText,
         bookingCode: booking.booking_code,
@@ -153,7 +152,7 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
 
     const { data: booking } = await supabase
       .from("bookings")
-      .select("id, user_id, service_id, customer_name, customer_email, starts_at, booking_code, status, notes, location_id")
+      .select("id, user_id, status")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!booking) return { sent: false, reason: "not_found" };
@@ -167,54 +166,6 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
     }
     const { notifyBookingCancelled } = await import("@/lib/email/notify-cancellation.server");
     await notifyBookingCancelled(supabase, booking.id, "the business");
-    if (!booking.customer_email) return { sent: false, reason: "no_customer_email" };
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("business_name, email, brand_color, slug, timezone")
-      .eq("id", booking.user_id)
-      .maybeSingle();
-
-    const { data: service } = await supabase
-      .from("services")
-      .select("name")
-      .eq("id", booking.service_id)
-      .maybeSingle();
-
-    const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
-    const start = new Date(booking.starts_at);
-    // Show the time in the business's own time zone (the server runs in UTC).
-    const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
-    const dateText = start.toLocaleDateString("en-US", {
-      timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
-    });
-    const timeText = start.toLocaleTimeString("en-US", {
-      timeZone, hour: "numeric", minute: "2-digit",
-    });
-
-    const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
-    const isLeadMeeting = (await findLeadMeetings(supabase, [booking])).has(booking.id);
-
-    const result = await sendAppEmail({
-      templateName: "booking-cancelled",
-      recipientEmail: booking.customer_email,
-      businessId: booking.user_id,
-      idempotencyKey: `booking-cancelled-${booking.id}`,
-      templateData: {
-        businessName: profile?.business_name || "Skedjual",
-        businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
-        customerName: booking.customer_name,
-        serviceName: service?.name || "your appointment",
-        dateText,
-        timeText,
-        bookingCode: booking.booking_code,
-        brandColor: profile?.brand_color || "#111111",
-        rebookUrl: profile?.slug ? `${origin}/book/${profile.slug}` : undefined,
-      },
-    });
-
-    return { sent: result.success };
+    const { deliverBookingCancellation } = await import("@/lib/email/booking-cancelled.server");
+    return deliverBookingCancellation(supabase, booking.id);
   });
-
-
-

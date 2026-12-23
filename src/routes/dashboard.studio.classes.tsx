@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addDays, addMonths, endOfMonth, format, isSameDay, isSameMonth, startOfDay, startOfMonth, startOfWeek } from "date-fns";
-import { ChevronLeft, ChevronRight, Loader2, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, List, Loader2, Plus } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,25 +15,28 @@ import { fetchSessionCounts, fetchSessions, type ClassSession, type SessionCount
 type View = "day" | "week" | "month";
 
 export const Route = createFileRoute("/dashboard/studio/classes")({
-  validateSearch: (s: Record<string, unknown>): { view?: View; date?: string } => {
+  validateSearch: (s: Record<string, unknown>): { view?: View; date?: string; add?: boolean } => {
     const v = s["view"];
     const d = s["date"];
     return {
       ...(v === "day" || v === "week" || v === "month" ? { view: v } : {}),
       ...(typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? { date: d } : {}),
+      ...(s["add"] === true || s["add"] === "true" ? { add: true } : {}),
     };
   },
-  head: () => ({ meta: [{ title: "Classes — Skedjual Studios" }] }),
+  head: () => ({ meta: [{ title: "Schedule | SKEDJUAL" }] }),
   component: () => <StudioGate><ClassesPage /></StudioGate>,
 });
 
 const ALL = "all";
 
 function ClassesPage() {
-  const { businessId, instructor } = useAuth();
+  const { businessId, instructor, profile } = useAuth();
+  const bookingsOn = !instructor && profile?.features?.bookings_enabled !== false;
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const view: View = search.view ?? "week";
+  // A day fits a phone; the week needs a wider screen.
+  const view: View = search.view ?? (window.innerWidth < 768 ? "day" : "week");
   const anchor = useMemo(() => {
     if (search.date) {
       const [y = 0, m = 1, d = 1] = search.date.split("-").map(Number);
@@ -91,6 +94,13 @@ function ClassesPage() {
     : format(anchor, "MMMM yyyy");
 
   const openNew = (d: Date) => { setEditing(null); setFormDate(d); setFormOpen(true); };
+  // "Add class" on other pages opens the form here through the address.
+  useEffect(() => {
+    if (!search.add) return;
+    if (!instructor) openNew(anchor);
+    void navigate({ to: ".", search: ({ add: _add, ...rest }) => rest, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.add]);
 
   const Card = ({ s, compact = false }: { s: ClassSession; compact?: boolean }) => {
     const c = counts[s.id];
@@ -110,7 +120,7 @@ function ClassesPage() {
         <p className={`font-medium text-sm line-clamp-2 break-words ${cancelled ? "line-through" : ""}`}>{s.name}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{format(new Date(s.starts_at), "h:mm a")} · {s.duration_minutes} min</p>
         <span className={`inline-block mt-1 text-xs px-1.5 py-0.5 rounded-md ${cancelled ? "bg-destructive/15 text-destructive" : full ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>
-          {cancelled ? "Cancelled" : `${booked}/${cap} booked`}
+          {cancelled ? "Cancelled" : `${booked} of ${cap}`}
         </span>
         <p className="text-xs text-muted-foreground truncate">{[nameOf(s.instructor_id), roomOf(s.room_id), s.kind === "private" ? "Private" : s.class_type].filter(Boolean).join(" · ")}</p>
       </button>
@@ -119,11 +129,12 @@ function ClassesPage() {
 
   return (
     <div>
-      <StudioHeader title="Classes" subtitle={instructor ? "Your assigned classes and who's coming." : "Schedule classes, see who's booked and mark attendance."}>
+      <StudioHeader title="Schedule" subtitle={instructor ? "Your classes. Tap one to see who's coming." : "Tap a class to see who's coming."}>
         {!instructor && (
-          <Button onClick={() => openNew(anchor)} className="rounded-xl bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow">
-            <Plus className="h-4 w-4 mr-1" /> New class
-          </Button>
+          <>
+            {bookingsOn && <Button asChild variant="outline" className="rounded-xl"><Link to="/dashboard/bookings"><List className="mr-2 h-4 w-4" /> All bookings</Link></Button>}
+            <Button onClick={() => openNew(anchor)} className="rounded-xl"><Plus className="mr-1 h-4 w-4" /> Add class</Button>
+          </>
         )}
       </StudioHeader>
 

@@ -4,82 +4,92 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /* ---------------- Instructor logins (owner only) ---------------- */
 
-const LoginInput = z.object({
-  employeeId: z.string().uuid(),
-  email: z.string().email().max(320).optional(),
-  password: z.string().min(8).max(128).optional(),
-});
+const EmployeeInput = z.object({ employeeId: z.string().uuid() });
 
-export const studioSaveInstructorLogin = createServerFn({ method: "POST" })
+/** Creates the instructor's login without a password and emails them a link to choose their own. */
+export const studioInviteInstructor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => LoginInput.parse(data))
+  .inputValidator((data: unknown) => EmployeeInput.extend({ email: z.string().trim().toLowerCase().email().max(320) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { requireStudioOwner } = await import("./studio.server");
-    await requireStudioOwner(context.supabase, context.userId);
+    const { requireOwnInstructor } = await import("./studio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const instructor = await requireOwnInstructor(context.supabase, supabaseAdmin, context.userId, data.employeeId, true);
+    if (instructor.member_id) throw new Response("This instructor already has a login.", { status: 400 });
+    const { data: team } = await supabaseAdmin.from("team_members").select("id").eq("employee_id", instructor.id).maybeSingle();
+    if (team) throw new Response("This person already signs in with another role.", { status: 400 });
 
-    const { data: emp } = await supabaseAdmin
-      .from("employees")
-      .select("id, user_id, name, member_id")
-      .eq("id", data.employeeId)
-      .maybeSingle();
-    if (!emp || emp.user_id !== context.userId) throw new Response("Instructor not found", { status: 404 });
-
-    if (emp.member_id) {
-      const patch: { email?: string; password?: string; email_confirm?: boolean } = {};
-      if (data.email) { patch.email = data.email; patch.email_confirm = true; }
-      if (data.password) patch.password = data.password;
-      if (Object.keys(patch).length > 0) {
-        const { error } = await supabaseAdmin.auth.admin.updateUserById(emp.member_id, patch);
-        if (error) throw new Response(error.message, { status: 400 });
-      }
-      if (data.email) await supabaseAdmin.from("employees").update({ email: data.email }).eq("id", emp.id);
-      return { ok: true, created: false };
-    }
-
-    if (!data.email || !data.password) throw new Response("Email and password are required", { status: 400 });
-    const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
-      email: data.email,
-      password: data.password,
-      email_confirm: true,
-      user_metadata: { full_name: emp.name },
-    });
-    if (error || !created.user) throw new Response(error?.message ?? "Could not create this login", { status: 400 });
-    const memberId = created.user.id;
-    const { error: linkErr } = await supabaseAdmin
-      .from("employees")
-      .update({ member_id: memberId, email: data.email })
-      .eq("id", emp.id);
-    if (linkErr) {
+    const { createLogin } = await import("./team-owner.server");
+    const memberId = await createLogin(supabaseAdmin, data.email, instructor.name);
+    const { error } = await supabaseAdmin.from("employees").update({ member_id: memberId, email: data.email, invite_pending: true }).eq("id", instructor.id);
+    if (error) {
       await supabaseAdmin.auth.admin.deleteUser(memberId);
-      throw new Response(linkErr.message, { status: 400 });
+      throw new Response(error.message, { status: 400 });
     }
-    // Instructors sign in against the studio, so keep their own profile out of the approval queue.
-    await supabaseAdmin
-      .from("profiles")
-      .update({ approval_status: "approved", is_active: true, full_name: emp.name })
-      .eq("id", memberId);
-    return { ok: true, created: true };
+    const { issueTeamLink } = await import("./team-invite.server");
+    return issueTeamLink(supabaseAdmin, context.userId, memberId, true);
+  });
+
+/** The invitation again, or a new password link for someone who already joined. Earlier links stop working. */
+export const studioSendInstructorLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => EmployeeInput.extend({ email: z.boolean() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { requireOwnInstructor } = await import("./studio.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const instructor = await requireOwnInstructor(context.supabase, supabaseAdmin, context.userId, data.employeeId, true);
+    if (!instructor.member_id) throw new Response("This instructor has no login yet.", { status: 400 });
+    const { issueTeamLink } = await import("./team-invite.server");
+    return issueTeamLink(supabaseAdmin, context.userId, instructor.member_id, data.email);
   });
 
 export const studioRemoveInstructorLogin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ employeeId: z.string().uuid() }).parse(data))
+  .inputValidator((data: unknown) => EmployeeInput.parse(data))
   .handler(async ({ data, context }) => {
-    const { requireStudioOwner } = await import("./studio.server");
-    await requireStudioOwner(context.supabase, context.userId);
+    const { requireOwnInstructor } = await import("./studio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: emp } = await supabaseAdmin
-      .from("employees")
-      .select("id, user_id, member_id")
-      .eq("id", data.employeeId)
-      .maybeSingle();
-    if (!emp || emp.user_id !== context.userId) throw new Response("Instructor not found", { status: 404 });
-    if (!emp.member_id) return { ok: true };
-    await supabaseAdmin.from("employees").update({ member_id: null }).eq("id", emp.id);
-    const { error } = await supabaseAdmin.auth.admin.deleteUser(emp.member_id);
+    const instructor = await requireOwnInstructor(context.supabase, supabaseAdmin, context.userId, data.employeeId, false);
+    if (!instructor.member_id) return { ok: true };
+    await supabaseAdmin.from("employees").update({ member_id: null, invite_pending: false }).eq("id", instructor.id);
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(instructor.member_id);
     if (error) throw new Response(error.message, { status: 400 });
     return { ok: true };
+  });
+
+/* ---------------- Class changes: tell everyone booked ---------------- */
+
+const SessionInput = z.object({ sessionId: z.string().uuid() });
+
+/** Cancels the class with the caller's own access, then emails the clients who were booked. */
+export const studioCancelClass = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => SessionInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Read first: afterwards, people who had cancelled earlier look the same.
+    const { data: booked } = await supabaseAdmin.from("bookings").select("id").eq("class_session_id", data.sessionId).neq("status", "cancelled");
+    const { error } = await context.supabase.rpc("studio_cancel_session", { p_session_id: data.sessionId });
+    if (error) throw new Response(error.message, { status: 400 });
+    const { deliverBookingCancellation } = await import("@/lib/email/booking-cancelled.server");
+    const results = await Promise.allSettled((booked ?? []).map((b) => deliverBookingCancellation(supabaseAdmin, b.id)));
+    return { emailed: results.filter((r) => r.status === "fulfilled" && r.value.sent).length };
+  });
+
+/** Emails the clients of a class the business just moved. Call it right after saving the new time. */
+export const studioNotifyClassMoved = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => SessionInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const { data: session } = await context.supabase.from("class_sessions").select("id, user_id, starts_at, status, updated_at").eq("id", data.sessionId).maybeSingle();
+    const { data: staff } = session ? await context.supabase.rpc("is_studio_staff", { _owner: session.user_id }) : { data: false };
+    if (!session || !staff) throw new Response("not_allowed", { status: 403 });
+    const now = Date.now();
+    if (session.status !== "scheduled" || Date.parse(session.starts_at) < now || now - Date.parse(session.updated_at) > 10 * 60_000) return { emailed: 0 };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booked } = await supabaseAdmin.from("bookings").select("id").eq("class_session_id", session.id).neq("status", "cancelled");
+    const { deliverBookingConfirmation } = await import("@/lib/email/booking-confirmation.server");
+    const results = await Promise.allSettled((booked ?? []).map((b) => deliverBookingConfirmation(supabaseAdmin, b.id, true, true)));
+    return { emailed: results.filter((r) => r.status === "fulfilled" && r.value.sent).length };
   });
 
 /* ---------------- Customer "My classes" (public, email-verified) ---------------- */
@@ -166,7 +176,7 @@ export const getStudioCustomerView = createServerFn({ method: "POST" })
     const since = new Date(Date.now() - 6 * 3600_000).toISOString();
 
     const [{ data: biz }, { data: bookings }, { data: clients }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("business_name, slug, studio_rules, currency").eq("id", link.user_id).maybeSingle(),
+      supabaseAdmin.from("profiles").select("business_name, slug, studio_rules, currency, features").eq("id", link.user_id).maybeSingle(),
       supabaseAdmin
         .from("bookings")
         .select("id, confirmation_token, class_session_id, starts_at, duration_minutes, attendance, status, staff_name")
@@ -187,7 +197,8 @@ export const getStudioCustomerView = createServerFn({ method: "POST" })
     const names = new Map((sessions ?? []).map((s) => [s.id, s.name]));
 
     const clientIds = (clients ?? []).map((c) => c.id);
-    const { data: pkgs } = clientIds.length
+    const packagesOn = (biz?.features as Record<string, unknown> | null)?.studio_packages_enabled !== false;
+    const { data: pkgs } = clientIds.length && packagesOn
       ? await supabaseAdmin
           .from("customer_packages")
           .select("id, name, sessions_total, sessions_remaining, expires_at, purchased_at, status")
@@ -204,6 +215,7 @@ export const getStudioCustomerView = createServerFn({ method: "POST" })
       businessName: biz?.business_name ?? "Studio",
       slug: biz?.slug ?? null,
       currency: biz?.currency ?? "USD",
+      showPackages: packagesOn,
       cancelCutoffHours: Number(rules.cancel_cutoff_hours) || 0,
       bookings: (bookings ?? []).map((b): CustomerClassBooking => ({
         id: b.id,

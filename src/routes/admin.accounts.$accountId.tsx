@@ -176,7 +176,7 @@ function Business({ account, reload }: { account: AdminAccount; reload: () => Pr
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <Panel title="Switches" sub="What this business can use. Owners can't change these.">
-            {FEATURE_GROUPS.map((group) => (
+            {FEATURE_GROUPS.filter((g) => !g.studioOnly || account.business_module === "studios").map((group) => (
               <div key={group.title} className="mt-3">
                 <h3 className="text-xs font-medium text-muted-foreground">{group.title}</h3>
                 <ul className="divide-y divide-border">
@@ -195,7 +195,7 @@ function Business({ account, reload }: { account: AdminAccount; reload: () => Pr
                 <li className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
                     <p className="text-sm font-medium">Module</p>
-                    <p className="text-xs text-muted-foreground">Studios adds classes, packages and commissions.</p>
+                    <p className="text-xs text-muted-foreground">Studios runs on classes instead of services.</p>
                   </div>
                   <Select value={account.business_module} disabled={saving}
                     onValueChange={(v) => setOption({ type: "module", module: v as "standard" | "studios" }, v === "studios" ? "Switched to Skedjual Studios" : "Switched to Standard Skedjual")}>

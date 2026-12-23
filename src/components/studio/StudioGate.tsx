@@ -14,7 +14,7 @@ export function StudioGate({ children, staffOnly = false }: { children: ReactNod
         <div className="mx-auto h-12 w-12 rounded-full bg-secondary flex items-center justify-center mb-4"><Dumbbell className="h-6 w-6" /></div>
         <h1 className="text-xl font-semibold">{isStudio ? "Not available for instructor accounts" : "Skedjual Studios isn't enabled"}</h1>
         <p className="text-sm text-muted-foreground mt-2">
-          {isStudio ? "Ask the studio owner if you need this." : "Classes, packages and attendance are part of Skedjual Studios. Contact Skedjual to turn it on for this business."}
+          {isStudio ? "Ask the studio owner if you need this." : "Classes and attendance are part of Skedjual Studios. Contact Skedjual to turn it on for this business."}
         </p>
       </div>
     );

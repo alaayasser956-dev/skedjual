@@ -299,6 +299,7 @@ export type Database = {
           status: string
           updated_at: string
           user_id: string
+          visit_value_cents: number | null
         }
         ComputedFields: never
         Insert: {
@@ -316,6 +317,7 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id: string
+          visit_value_cents?: number | null
         }
         Update: {
           client_id?: string
@@ -332,6 +334,7 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string
+          visit_value_cents?: number | null
         }
         Relationships: [
           {
@@ -445,13 +448,12 @@ export type Database = {
       }
       employees: {
         Row: {
-          commission_type: string
-          commission_value: number
           created_at: string
           email: string | null
           has_own_schedule: boolean
           id: string
           image_url: string | null
+          invite_pending: boolean
           is_active: boolean
           member_id: string | null
           name: string
@@ -461,13 +463,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          commission_type?: string
-          commission_value?: number
           created_at?: string
           email?: string | null
           has_own_schedule?: boolean
           id?: string
           image_url?: string | null
+          invite_pending?: boolean
           is_active?: boolean
           member_id?: string | null
           name: string
@@ -476,13 +477,12 @@ export type Database = {
           working_hours?: Json | null
         }
         Update: {
-          commission_type?: string
-          commission_value?: number
           created_at?: string
           email?: string | null
           has_own_schedule?: boolean
           id?: string
           image_url?: string | null
+          invite_pending?: boolean
           is_active?: boolean
           member_id?: string | null
           name?: string
@@ -1011,6 +1011,7 @@ export type Database = {
           sort_order: number
           updated_at: string
           user_id: string
+          visit_value_cents: number | null
           validity_days: number | null
         }
         ComputedFields: never
@@ -1025,6 +1026,7 @@ export type Database = {
           sort_order?: number
           updated_at?: string
           user_id: string
+          visit_value_cents?: number | null
           validity_days?: number | null
         }
         Update: {
@@ -1038,7 +1040,73 @@ export type Database = {
           sort_order?: number
           updated_at?: string
           user_id?: string
+          visit_value_cents?: number | null
           validity_days?: number | null
+        }
+        Relationships: []
+      }
+      studio_pay_rates: {
+        Row: {
+          created_at: string
+          employee_id: string
+          id: string
+          pay_type: string
+          pay_value: number
+          starts_on: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+          id?: string
+          pay_type: string
+          pay_value?: number
+          starts_on: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          id?: string
+          pay_type?: string
+          pay_value?: number
+          starts_on?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      studio_payouts: {
+        Row: {
+          amount_cents: number
+          classes: number
+          created_by: string | null
+          employee_id: string
+          id: string
+          month: string
+          paid_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          classes: number
+          created_by?: string | null
+          employee_id: string
+          id?: string
+          month: string
+          paid_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          classes?: number
+          created_by?: string | null
+          employee_id?: string
+          id?: string
+          month?: string
+          paid_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1701,20 +1769,57 @@ export type Database = {
         }[]
       }
       studio_cancel_session: { Args: { p_session_id: string }; Returns: number }
-      studio_commission_report: {
+      studio_class_pay: {
         Args: { p_from: string; p_owner: string; p_to: string }
         Returns: {
-          attended_sessions: number
-          classes_taught: number
-          commission_cents: number
-          commission_type: string
-          commission_value: number
+          attended: number
+          class_name: string
           instructor_id: string
           instructor_name: string
           month: string
-          paid_sessions: number
-          session_value_cents: number
+          paid: number
+          pay_cents: number
+          pay_type: string
+          pay_value: number
+          session_id: string
+          starts_at: string
+          value_cents: number | null
         }[]
+      }
+      studio_class_roster: {
+        Args: { p_session_id: string }
+        Returns: {
+          attendance: string | null
+          client_id: string | null
+          customer_email: string | null
+          customer_name: string
+          customer_phone: string | null
+          drop_in_paid: boolean
+          id: string
+          sessions_left: number | null
+          status: string
+          used_package: boolean
+          visits: number
+        }[]
+      }
+      studio_mark_all_attended: { Args: { p_session_id: string }; Returns: number }
+      studio_mark_paid: { Args: { p_employee_id: string; p_month: string }; Returns: number }
+      studio_my_clients: {
+        Args: never
+        Returns: {
+          client_id: string
+          email: string | null
+          last_visit: string | null
+          name: string
+          next_class: string | null
+          phone: string | null
+          sessions_left: number | null
+          visits: number
+        }[]
+      }
+      studio_set_pay_rate: {
+        Args: { p_employee_id: string; p_from?: string; p_type: string; p_value: number }
+        Returns: undefined
       }
       studio_effective_capacity: {
         Args: { p_session_id: string }
