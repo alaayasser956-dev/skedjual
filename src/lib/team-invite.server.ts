@@ -31,6 +31,7 @@ export async function issueTeamLink(admin: Admin, ownerId: string, memberId: str
   const result = await sendAppEmail({
     templateName: "team-invite",
     recipientEmail: member.email,
+    businessId: ownerId,
     idempotencyKey: `team-invite-${hash(token).slice(0, 24)}`,
     templateData: { businessName: business?.business_name || "Skedjual", name: member.full_name ?? "", email: member.email, link, joined: !member.invite_pending, validDays: VALID_DAYS },
   });

@@ -146,10 +146,6 @@ export function createDemoDb(now = new Date()): DemoDb {
 
   return {
     profiles: [profile],
-    subscriptions: [{
-      id: uid("70000000", 1), user_id: DEMO_USER_ID, tier: "pro", status: "active", stripe_customer_id: null,
-      stripe_subscription_id: null, current_period_end: iso(new Date(now.getTime() + 30 * 86400000)), created_at: created, updated_at: created,
-    }],
     user_roles: [],
     team_members: [
       {

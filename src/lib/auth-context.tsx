@@ -1,16 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/data-client";
-import { resolveTier, type TierKey } from "@/lib/tiers";
 import { resolveLocationIds, resolveOwnStaffId, resolvePermissions, type TeamPermissions } from "@/lib/team-access";
 
 export type { TeamPermissions };
-
-interface SubscriptionInfo {
-  tier: TierKey;
-  status: string;
-  currentPeriodEnd: string | null;
-}
 
 export interface WorkingHoursDay {
   enabled: boolean;
@@ -28,6 +21,8 @@ export interface AccountFeatures {
   send_message_enabled?: boolean;
   email_confirmations_enabled?: boolean;
   email_reminders_enabled?: boolean;
+  /** The owner's own choice in Settings; every other key is set by the platform admin. */
+  reminders_off_by_owner?: boolean;
   multi_location_enabled?: boolean;
 }
 
@@ -91,7 +86,6 @@ interface AuthCtx {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  subscription: SubscriptionInfo | null;
   profile: BusinessProfile | null;
   isAdmin: boolean;
   /** The business whose data this session works with (own id, or the owner's id for team accounts). */
@@ -105,7 +99,6 @@ interface AuthCtx {
   allowedLocationIds: string[] | null;
   /** The employee whose bookings are the only ones this login sees ("none" when not linked), or null. */
   ownStaffId: string | null;
-  refreshSubscription: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -117,29 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [membership, setMembership] = useState<TeamMembership | null>(null);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [instructor, setInstructor] = useState<InstructorAccount | null>(null);
-
-  const loadSubscription = async (uid: string) => {
-    const { data } = await supabase
-      .from("subscriptions")
-      .select("tier, status, current_period_end")
-      .eq("user_id", uid)
-      .maybeSingle();
-    if (data) {
-      setSubscription({
-        tier: resolveTier(data.tier),
-        status: data.status,
-        currentPeriodEnd: data.current_period_end,
-      });
-    } else {
-      setSubscription({ tier: "starter", status: "none", currentPeriodEnd: null });
-    }
-  };
 
   const loadProfile = async (uid: string) => {
     const { data } = await supabase
@@ -177,7 +152,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const ownerId = m?.owner_id ?? instr?.owner_id ?? uid;
     setBusinessId(ownerId);
     await loadProfile(ownerId);
-    await loadSubscription(ownerId);
   };
 
   const loadAdmin = async (uid: string) => {
@@ -200,7 +174,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           loadAdmin(newSession.user.id);
         }, 0);
       } else {
-        setSubscription(null);
         setProfile(null);
         setIsAdmin(false);
         setMembership(null);
@@ -222,10 +195,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  const refreshSubscription = async () => {
-    if (businessId) await loadSubscription(businessId);
-  };
-
   const refreshProfile = async () => {
     if (user) await loadMembershipAndProfile(user.id);
   };
@@ -242,9 +211,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider
       value={{
-        user, session, loading, subscription, profile, isAdmin,
+        user, session, loading, profile, isAdmin,
         businessId, membership, instructor, isStudio, permissions, allowedLocationIds, ownStaffId,
-        refreshSubscription, refreshProfile, signOut,
+        refreshProfile, signOut,
       }}
     >
       {children}

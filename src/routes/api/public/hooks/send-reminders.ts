@@ -54,20 +54,18 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
 
         const userIds = [...new Set(bookings.map((b) => b.user_id))];
         const serviceIds = [...new Set(bookings.map((b) => b.service_id).filter(Boolean))];
-        const [profileResult, serviceResult, subscriptionResult] = await Promise.all([
+        const [profileResult, serviceResult] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, business_name, email, brand_color, reminder_hours_before, features, approval_status, is_active, timezone")
             .in("id", userIds),
           supabase.from("services").select("id, name").in("id", serviceIds as string[]),
-          supabase.from("subscriptions").select("user_id, tier, status, current_period_end").in("user_id", userIds),
         ]);
-        if (profileResult.error || serviceResult.error || subscriptionResult.error) {
+        if (profileResult.error || serviceResult.error) {
           return Response.json({ error: "Could not load reminder eligibility" }, { status: 500 });
         }
         const profileMap = new Map((profileResult.data ?? []).map((p) => [p.id, p]));
         const serviceMap = new Map((serviceResult.data ?? []).map((s) => [s.id, s]));
-        const subscriptionMap = new Map((subscriptionResult.data ?? []).map((s) => [s.user_id, s]));
 
         const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
         const leadMeetings = await findLeadMeetings(supabase, bookings);
@@ -84,7 +82,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         for (const b of bookings) {
           if (!b.customer_email) continue;
           const profile = profileMap.get(b.user_id);
-          if (!canSendAutomaticReminder(profile ? { ...profile, features: profile.features as Record<string, unknown> | null } : undefined, subscriptionMap.get(b.user_id), now)) continue;
+          if (!canSendAutomaticReminder(profile ? { ...profile, features: profile.features as Record<string, unknown> | null } : undefined)) continue;
           const hoursBefore = profile?.reminder_hours_before ?? 12;
           const startMs = new Date(b.starts_at).getTime();
           const targetMs = startMs - hoursBefore * 60 * 60 * 1000;
@@ -110,6 +108,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
           const result = await sendAppEmail({
             templateName: "booking-reminder",
             recipientEmail: b.customer_email,
+            businessId: b.user_id,
             idempotencyKey: `booking-reminder-${b.id}`,
             templateData: {
               businessName: profile?.business_name || "Skedjual",

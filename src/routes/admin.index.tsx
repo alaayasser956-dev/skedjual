@@ -1,158 +1,146 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Calendar, CheckCircle2, Clock, Users, XCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows } from "@/lib/fetch-all";
+import { format } from "date-fns";
+import { Check, ChevronRight } from "lucide-react";
+import { AccountAvatar, Figure, LoadError, Loading, PageHeader, Panel } from "@/components/admin/AdminUi";
+import { ApprovalButtons } from "@/components/admin/ApprovalButtons";
+import { adminEmailHealth } from "@/lib/admin.functions";
+import { accountName, accountState, attentionReason, emailLabel, emailProblem, isBusiness } from "@/lib/admin-accounts";
+import { callServer } from "@/lib/call-server";
+import { useAdminAccounts } from "@/lib/use-admin-accounts";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminOverview,
 });
 
-interface Stats {
-  totalAccounts: number;
-  pendingAccounts: number;
-  activeAccounts: number;
-  totalBookings: number;
-  bookingsThisMonth: number;
-  pendingBookings: number;
-  confirmedBookings: number;
-  completedBookings: number;
-  cancelledBookings: number;
-  totalServices: number;
-}
+type EmailHealth = Exclude<Awaited<ReturnType<typeof adminEmailHealth>>, Response>;
+const SHORT = 5;
 
 function AdminOverview() {
-  const [s, setS] = useState<Stats | null>(null);
-  const [topAccounts, setTopAccounts] = useState<{ business_name: string | null; email: string; count: number }[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { accounts, failed, reload } = useAdminAccounts();
+  const [emails, setEmails] = useState<EmailHealth | null>(null);
+  const [emailsFailed, setEmailsFailed] = useState(false);
+  const [allEmails, setAllEmails] = useState(false);
+  const [allQuiet, setAllQuiet] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const monthStart = new Date();
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
-
-      const [
-        { data: profiles },
-        { count: totalBookings },
-        { count: bookingsThisMonth },
-        { count: pendingBookings },
-        { count: confirmedBookings },
-        { count: completedBookings },
-        { count: cancelledBookings },
-        { count: totalServices },
-        { data: bookingsByAcc },
-      ] = await Promise.all([
-        supabase.from("profiles").select("id, business_name, email, approval_status, is_active"),
-        supabase.from("bookings").select("*", { count: "exact", head: true }),
-        supabase.from("bookings").select("*", { count: "exact", head: true }).gte("created_at", monthStart.toISOString()),
-        supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "pending"),
-        supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "confirmed"),
-        supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "completed"),
-        supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "cancelled"),
-        supabase.from("services").select("*", { count: "exact", head: true }),
-        fetchAllRows((from, to) => supabase.from("bookings").select("user_id").order("id").range(from, to)),
-      ]);
-
-      const profileMap = new Map<string, { business_name: string | null; email: string }>();
-      (profiles ?? []).forEach((p) => profileMap.set(p.id, { business_name: p.business_name, email: p.email }));
-
-      const counts = new Map<string, number>();
-      (bookingsByAcc ?? []).forEach((b) => counts.set(b.user_id, (counts.get(b.user_id) ?? 0) + 1));
-      const top = Array.from(counts.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 8)
-        .map(([uid, count]) => ({
-          business_name: profileMap.get(uid)?.business_name ?? null,
-          email: profileMap.get(uid)?.email ?? "(unknown)",
-          count,
-        }));
-
-      setS({
-        totalAccounts: profiles?.length ?? 0,
-        pendingAccounts: profiles?.filter((p) => p.approval_status === "pending").length ?? 0,
-        activeAccounts: profiles?.filter((p) => p.approval_status === "approved" && p.is_active).length ?? 0,
-        totalBookings: totalBookings ?? 0,
-        bookingsThisMonth: bookingsThisMonth ?? 0,
-        pendingBookings: pendingBookings ?? 0,
-        confirmedBookings: confirmedBookings ?? 0,
-        completedBookings: completedBookings ?? 0,
-        cancelledBookings: cancelledBookings ?? 0,
-        totalServices: totalServices ?? 0,
-      });
-      setTopAccounts(top);
-      setLoading(false);
-    })();
+    callServer(adminEmailHealth()).then(setEmails, () => setEmailsFailed(true));
   }, []);
 
-  if (loading || !s) return <div className="glass rounded-2xl p-12 text-center text-sm text-muted-foreground">Loading analytics…</div>;
+  if (!accounts) return failed ? <LoadError onRetry={() => void reload()} /> : <Loading />;
+
+  const now = Date.now();
+  const businesses = accounts.filter(isBusiness);
+  const pending = businesses.filter((a) => accountState(a) === "pending");
+  const active = businesses.filter((a) => accountState(a) === "active");
+  const check = active.flatMap((a) => { const reason = attentionReason(a, now); return reason ? [{ account: a, reason }] : []; });
+  const busiest = active.filter((a) => a.bookings_30d > 0).sort((a, b) => b.bookings_30d - a.bookings_30d).slice(0, SHORT);
+  const names = new Map(accounts.map((a) => [a.id, accountName(a)]));
+  const total = (key: "bookings_30d" | "upcoming_count") => active.reduce((sum, a) => sum + a[key], 0);
+  const problems = emails?.problems ?? [];
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Admin overview</h1>
-        <p className="text-sm text-muted-foreground mt-1">Platform-wide analytics across all accounts.</p>
+      <PageHeader title="Overview" sub="What needs you, across every business." />
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
+          <Panel title="Waiting for approval">
+            {pending.length === 0 ? <AllGood>No requests waiting.</AllGood> : (
+              <ul className="divide-y divide-border">
+                {pending.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <Link to="/admin/accounts/$accountId" params={{ accountId: a.id }} className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+                      <AccountAvatar account={a} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{accountName(a)}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{a.email} · {format(new Date(a.created_at), "MMM d")}</span>
+                      </span>
+                    </Link>
+                    <ApprovalButtons account={a} onDone={() => void reload()} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel title="Worth a check" sub="Active businesses that haven't started or have gone quiet.">
+            {check.length === 0 ? <AllGood>Every business is getting bookings.</AllGood> : (
+              <>
+                <ul className="divide-y divide-border">
+                  {check.slice(0, allQuiet ? undefined : SHORT).map(({ account, reason }) => <AccountLink key={account.id} account={account} note={reason} />)}
+                </ul>
+                {check.length > SHORT && <More open={allQuiet} count={check.length} onClick={() => setAllQuiet(!allQuiet)} />}
+              </>
+            )}
+          </Panel>
+        </div>
+        <div className="space-y-4">
+          <Panel title="Emails that didn't arrive" sub={emails ? `Last 7 days. ${emails.sent.toLocaleString("en-US")} sent.` : "Last 7 days."}>
+            {emailsFailed ? <p className="py-3 text-sm text-muted-foreground">Email problems couldn't be loaded.</p>
+              : !emails ? <p className="py-3 text-sm text-muted-foreground">Loading…</p>
+              : problems.length === 0 ? <AllGood>No failed emails.</AllGood> : (
+                <>
+                  <ul className="divide-y divide-border">
+                    {problems.slice(0, allEmails ? undefined : SHORT).map((e) => (
+                      <li key={e.id} className="py-3 text-sm">
+                        <p className="font-medium">
+                          {emailLabel(e.template_name)}
+                          {e.business_id && names.has(e.business_id) && (
+                            <> for <Link to="/admin/accounts/$accountId" params={{ accountId: e.business_id }} className="underline underline-offset-2">{names.get(e.business_id)}</Link></>
+                          )}
+                        </p>
+                        <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                          {emailProblem(e.status)} · {e.recipient_email} · {format(new Date(e.created_at), "MMM d, h:mm a")}
+                        </p>
+                        {e.status === "failed" && e.error_message && <p className="mt-0.5 break-words text-xs text-muted-foreground">{e.error_message}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                  {problems.length > SHORT && <More open={allEmails} count={problems.length} onClick={() => setAllEmails(!allEmails)} />}
+                  {allEmails && emails.problemCount > problems.length && <p className="mt-2 text-xs text-muted-foreground">Showing the latest {problems.length} of {emails.problemCount}.</p>}
+                </>
+              )}
+          </Panel>
+
+          <Panel title="Busiest businesses" sub="New bookings in the last 30 days.">
+            {busiest.length === 0 ? <p className="py-3 text-sm text-muted-foreground">No bookings in the last 30 days.</p> : (
+              <ul className="divide-y divide-border">
+                {busiest.map((a) => <AccountLink key={a.id} account={a} note={`${a.bookings_30d.toLocaleString("en-US")} ${a.bookings_30d === 1 ? "booking" : "bookings"}`} />)}
+              </ul>
+            )}
+          </Panel>
+        </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <Stat icon={Users} label="Total accounts" value={s.totalAccounts} sub={`${s.activeAccounts} active`} />
-        <Stat icon={Clock} label="Pending approvals" value={s.pendingAccounts} sub="Awaiting review" tone={s.pendingAccounts > 0 ? "warning" : undefined} />
-        <Stat icon={Calendar} label="Total bookings" value={s.totalBookings} sub={`${s.bookingsThisMonth} this month`} />
-        <Stat icon={CheckCircle2} label="Completed" value={s.completedBookings} sub={`${s.confirmedBookings} confirmed`} tone="success" />
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-4 mb-8">
-        <div className="glass rounded-2xl p-5">
-          <h2 className="font-semibold mb-4">Bookings by status</h2>
-          <div className="space-y-2 text-sm">
-            <Row label="Pending" value={s.pendingBookings} />
-            <Row label="Confirmed" value={s.confirmedBookings} />
-            <Row label="Completed" value={s.completedBookings} />
-            <Row label="Cancelled" value={s.cancelledBookings} icon={<XCircle className="h-3.5 w-3.5 text-destructive" />} />
-          </div>
-        </div>
-
-        <div className="glass rounded-2xl p-5">
-          <h2 className="font-semibold mb-4">Top accounts by bookings</h2>
-          {topAccounts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No bookings yet.</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {topAccounts.map((a, i) => (
-                <li key={i} className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">{a.business_name || a.email}</p>
-                    <p className="text-xs text-muted-foreground truncate">{a.email}</p>
-                  </div>
-                  <span className="text-sm font-mono">{a.count}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Figure label="Active businesses" value={active.length} />
+        <Figure label="New bookings" value={total("bookings_30d")} sub="Last 30 days" />
+        <Figure label="Upcoming bookings" value={total("upcoming_count")} />
       </div>
     </div>
   );
 }
 
-function Stat({ icon: Icon, label, value, sub, tone }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number | string; sub?: string; tone?: "success" | "warning" }) {
+const AllGood = ({ children }: { children: string }) => (
+  <p className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><Check className="h-4 w-4 text-success" /> {children}</p>
+);
+
+function AccountLink({ account, note }: { account: Parameters<typeof AccountAvatar>[0]["account"]; note: string }) {
   return (
-    <div className="glass rounded-2xl p-5">
-      <div className="flex items-center gap-2 text-muted-foreground text-xs mb-3">
-        <Icon className="h-4 w-4" />
-        {label}
-      </div>
-      <p className={`text-3xl font-semibold ${tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : ""}`}>{value}</p>
-      {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
-    </div>
+    <li>
+      <Link to="/admin/accounts/$accountId" params={{ accountId: account.id }} className="flex items-center gap-3 py-3">
+        <AccountAvatar account={account} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{accountName(account)}</span>
+          <span className="block truncate text-xs text-muted-foreground">{note}</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </Link>
+    </li>
   );
 }
 
-function Row({ label, value, icon }: { label: string; value: number; icon?: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="flex items-center gap-2 text-muted-foreground">{icon}{label}</span>
-      <span className="font-mono">{value}</span>
-    </div>
-  );
+function More({ open, count, onClick }: { open: boolean; count: number; onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="mt-2 text-sm font-medium underline underline-offset-2">{open ? "Show less" : `Show all ${count}`}</button>;
 }

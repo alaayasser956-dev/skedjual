@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { accountName, isBusiness } from "@/lib/admin-accounts";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { format } from "date-fns";
 
 export const Route = createFileRoute("/admin/bookings")({
+  // ?account= opens the list on one business.
+  validateSearch: (search: Record<string, unknown>): { account?: string } => (typeof search.account === "string" ? { account: search.account } : {}),
   component: AllBookingsPage,
 });
 
@@ -32,7 +35,9 @@ function AllBookingsPage() {
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [accounts, setAccounts] = useState<{ id: string; name: string; email: string }[]>([]);
   const [loading, setLoading] = useState(true);
-  const [accountFilter, setAccountFilter] = useState("all");
+  const { account: accountFilter = "all" } = Route.useSearch();
+  const navigate = useNavigate();
+  const setAccountFilter = (id: string) => void navigate({ to: "/admin/bookings", search: id === "all" ? {} : { account: id }, replace: true });
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -41,7 +46,7 @@ function AllBookingsPage() {
   useEffect(() => {
     (async () => {
       const [{ data: profs }, { data: bs }, { data: cls }] = await Promise.all([
-        supabase.from("profiles").select("id, business_name, email"),
+        supabase.rpc("admin_account_summary"),
         fetchAllRows((from, to) =>
           supabase
             .from("bookings")
@@ -52,7 +57,8 @@ function AllBookingsPage() {
         ),
         fetchAllRows((from, to) => supabase.from("imported_clients").select("id, client_code").order("id").range(from, to)),
       ]);
-      setAccounts((profs ?? []).map((p) => ({ id: p.id, name: p.business_name || p.email, email: p.email })));
+      // Team logins belong to a business and have no bookings of their own.
+      setAccounts((profs ?? []).filter(isBusiness).map((p) => ({ id: p.id, name: accountName(p), email: p.email })));
       setBookings(bs ?? []);
       setClientCodes(new Map(((cls ?? []) as unknown as { id: string; client_code: string | null }[]).filter((c) => c.client_code).map((c) => [c.id, c.client_code as string])));
       setLoading(false);
@@ -114,7 +120,7 @@ function AllBookingsPage() {
       <div className="flex items-start md:items-center justify-between mb-6 gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">All bookings</h1>
-          <p className="text-sm text-muted-foreground mt-1">Every booking across every account.</p>
+          <p className="text-sm text-muted-foreground mt-1">Every booking across every business.</p>
         </div>
         <Button onClick={downloadCsv} className="rounded-xl">
           <Download className="h-4 w-4 mr-1" /> Download CSV
@@ -125,7 +131,7 @@ function AllBookingsPage() {
         <Select value={accountFilter} onValueChange={setAccountFilter}>
           <SelectTrigger className="md:w-64 rounded-xl"><SelectValue placeholder="Account" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All accounts</SelectItem>
+            <SelectItem value="all">All businesses</SelectItem>
             {accounts.map((a) => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}
           </SelectContent>
         </Select>

@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { adminCreateAccount, adminToggleAdminRole } from "@/lib/admin.functions";
+import { useAuth } from "@/lib/auth-context";
+import { adminCreateAccount, adminRevokeAdmin } from "@/lib/admin.functions";
+import { callServer } from "@/lib/call-server";
 
 export const Route = createFileRoute("/admin/settings")({
   component: AdminSettingsPage,
@@ -19,6 +21,7 @@ interface AdminUser {
 }
 
 function AdminSettingsPage() {
+  const { user } = useAuth();
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -40,7 +43,7 @@ function AdminSettingsPage() {
   const revoke = async (id: string) => {
     if (!confirm("Revoke admin from this account?")) return;
     try {
-      await adminToggleAdminRole({ data: { userId: id, makeAdmin: false } });
+      await callServer(adminRevokeAdmin({ data: { userId: id } }));
       toast.success("Admin revoked");
       load();
     } catch (e) {
@@ -80,7 +83,9 @@ function AdminSettingsPage() {
                   </p>
                   <p className="text-xs text-muted-foreground break-all">{a.email}</p>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => revoke(a.user_id)} className="text-destructive">Revoke</Button>
+                {a.user_id === user?.id
+                  ? <span className="shrink-0 px-3 text-xs text-muted-foreground">You</span>
+                  : <Button variant="ghost" size="sm" onClick={() => revoke(a.user_id)} className="text-destructive">Revoke</Button>}
               </li>
             ))}
           </ul>
@@ -100,7 +105,7 @@ function CreateAdminForm({ onCreated }: { onCreated: () => void }) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await adminCreateAccount({ data: { email, password, businessName: businessName || "Admin", fullName: "", approve: true, isAdmin: true } });
+      const res = await callServer(adminCreateAccount({ data: { email, password, businessName: businessName || "Admin", fullName: "", isAdmin: true } }));
       toast.success(res.promoted ? "Existing account made admin (password unchanged)" : "Admin account created");
       setEmail(""); setPassword(""); setBusinessName("");
       onCreated();

@@ -118,7 +118,7 @@ export const Route = createFileRoute("/api/public/leads")({
 
         const { emails } = cleanRecipientEmails(form?.notify_emails ?? []);
         if (emails.length > 0) {
-          const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+          const { sendAppEmail } = await import("@/lib/email/send-app-email.server");
           const templateData = {
             businessName: prof.business_name ?? "",
             name: input.name,
@@ -129,15 +129,14 @@ export const Route = createFileRoute("/api/public/leads")({
           };
           await Promise.all(
             emails.map(async (to, i) => {
-              try {
-                await sendTemplateEmail("lead-submission", to, {
-                  templateData,
-                  idempotencyKey: `lead-${requestId}-${i}`,
-                  replyTo: input.email,
-                });
-              } catch (err) {
-                console.error("lead email failed", err instanceof Error ? err.message : "unknown");
-              }
+              await sendAppEmail({
+                templateName: "lead-submission",
+                recipientEmail: to,
+                businessId: input.businessId,
+                templateData,
+                idempotencyKey: `lead-${requestId}-${i}`,
+                replyTo: input.email,
+              });
             }),
           );
         }

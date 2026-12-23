@@ -32,6 +32,7 @@ export async function notifyTeamBookingEvent(
       await sendAppEmail({
         templateName: event.kind === "cancelled" ? "booking-cancelled-notification" : "new-booking-notification",
         recipientEmail: member.email,
+        businessId: event.ownerId,
         idempotencyKey: `team-${event.kind}-${event.bookingId}-${event.revision ?? "initial"}-${member.email.trim().toLowerCase()}`,
         templateData: { ...event.templateData, updated: event.kind === "updated" },
       });

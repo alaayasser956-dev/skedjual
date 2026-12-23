@@ -4,6 +4,9 @@ import { sendTemplateEmail } from "@/lib/email-templates/send-email";
 export interface SendAppEmailParams {
   templateName: string;
   recipientEmail: string;
+  /** The business the email is sent for, so the admin can trace a failed one. */
+  businessId?: string;
+  replyTo?: string;
   idempotencyKey?: string;
   templateData?: Record<string, any>;
 }
@@ -25,6 +28,7 @@ async function writeLog(
   row: {
     template_name: string;
     recipient_email: string;
+    business_id?: string;
     status: "sent" | "suppressed" | "failed";
     error_message?: string;
   },
@@ -59,12 +63,14 @@ export async function sendAppEmail(params: SendAppEmailParams) {
     const result = await sendTemplateEmail(params.templateName, recipient, {
       templateData: params.templateData ?? {},
       idempotencyKey: params.idempotencyKey,
+      replyTo: params.replyTo,
     });
 
     if (!result.sent) {
       await writeLog({
         template_name: params.templateName,
         recipient_email: recipient,
+        business_id: params.businessId,
         status: "suppressed",
         error_message: "Recipient is suppressed",
       });
@@ -74,6 +80,7 @@ export async function sendAppEmail(params: SendAppEmailParams) {
     await writeLog({
       template_name: params.templateName,
       recipient_email: recipient,
+      business_id: params.businessId,
       status: "sent",
     });
     return { success: true as const };
@@ -82,6 +89,7 @@ export async function sendAppEmail(params: SendAppEmailParams) {
     await writeLog({
       template_name: params.templateName,
       recipient_email: recipient,
+      business_id: params.businessId,
       status: "failed",
       error_message: message,
     });
