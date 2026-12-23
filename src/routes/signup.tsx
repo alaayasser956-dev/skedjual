@@ -1,5 +1,4 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { sharePreview } from "@/lib/share-preview";
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +19,7 @@ export const Route = createFileRoute("/signup")({
       { property: "og:title", content: "Request access — Skedjual" },
       { property: "og:description", content: "Request your Skedjual business account for bookings, clients, and team management." },
       { property: "og:type", content: "website" },
-      ...sharePreview,
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RequestAccessPage,
