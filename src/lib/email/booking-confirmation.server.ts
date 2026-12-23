@@ -83,6 +83,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
   const result = await sendAppEmail({
     templateName: "booking-confirmation",
     recipientEmail: booking.customer_email,
+    businessId: booking.user_id,
     idempotencyKey: rescheduled ? `booking-confirm-${booking.id}-${booking.starts_at}` : `booking-confirm-${booking.id}`,
     templateData: {
       businessName: profile?.business_name || "Skedjual",
@@ -125,6 +126,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       await sendAppEmail({
         templateName: "new-booking-notification",
         recipientEmail: profile.email,
+        businessId: booking.user_id,
         idempotencyKey: `booking-notify-${booking.id}`,
         templateData: notifyData,
       });
@@ -145,6 +147,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       await sendAppEmail({
         templateName: "new-booking-notification",
         recipientEmail: staffEmail,
+        businessId: booking.user_id,
         idempotencyKey: `booking-notify-staff-${booking.id}`,
         templateData: notifyData,
       });

@@ -100,6 +100,8 @@ function SettingsPage() {
   const [emailRemindersEnabled, setEmailRemindersEnabled] = useState<boolean>(true);
   const [bookingTheme, setBookingTheme] = useState<BookingTheme>("system");
   const [bookingTemplate, setBookingTemplate] = useState<BookingTemplate>("classic");
+  // The platform admin can switch reminders off for the whole account; the choice here then has no effect.
+  const remindersAllowed = profile?.features?.email_reminders_enabled !== false;
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -142,7 +144,7 @@ function SettingsPage() {
         : "system",
     );
 
-    setEmailRemindersEnabled(profile.features?.email_reminders_enabled !== false);
+    setEmailRemindersEnabled(profile.features?.reminders_off_by_owner !== true);
   }, [profile]);
 
 
@@ -210,7 +212,7 @@ function SettingsPage() {
         reminder_hours_before: reminderHoursBefore,
         booking_theme: bookingTheme,
         booking_template: bookingTemplate,
-        features: { ...(profile?.features ?? {}), email_reminders_enabled: emailRemindersEnabled },
+        features: { ...(profile?.features ?? {}), reminders_off_by_owner: !emailRemindersEnabled },
       } as never)
       .eq("id", bizId);
     setSaving(false);
@@ -321,7 +323,7 @@ function SettingsPage() {
                 <Bell className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="text-sm font-medium">Automatic email reminders</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Email each customer before their booking.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{remindersAllowed ? "Email each customer before their booking." : "Turned off for your account. Contact Skedjual to turn it on."}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 lg:justify-end">
@@ -331,7 +333,7 @@ function SettingsPage() {
                     const n = Number(v);
                     if (Number.isFinite(n) && n >= 1 && n <= 12) setReminderHoursBefore(n);
                   }}
-                  disabled={!emailRemindersEnabled}
+                  disabled={!remindersAllowed || !emailRemindersEnabled}
                 >
                   <SelectTrigger className="min-w-44">
                     <SelectValue>{reminderHoursBefore === 1 ? "1 hour before" : `${reminderHoursBefore} hours before`}</SelectValue>
@@ -342,7 +344,7 @@ function SettingsPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Switch checked={emailRemindersEnabled} onCheckedChange={setEmailRemindersEnabled} aria-label="Automatic email reminders" />
+                <Switch checked={remindersAllowed && emailRemindersEnabled} disabled={!remindersAllowed} onCheckedChange={setEmailRemindersEnabled} aria-label="Automatic email reminders" />
               </div>
             </div>
 

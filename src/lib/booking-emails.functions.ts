@@ -77,17 +77,12 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("business_name, email, brand_color, approval_status, is_active, timezone")
+      .select("business_name, email, brand_color, approval_status, is_active, features, timezone")
       .eq("id", booking.user_id)
       .maybeSingle();
 
-    const { data: subscription } = await supabase
-      .from("subscriptions")
-      .select("tier, status, current_period_end")
-      .eq("user_id", booking.user_id)
-      .maybeSingle();
-    const { hasReminderEntitlement } = await import("@/lib/account-security");
-    if (!hasReminderEntitlement(profile, subscription, Date.now())) return { sent: false, reason: "upgrade_required" };
+    const { canSendReminder } = await import("@/lib/account-security");
+    if (!canSendReminder(profile)) return { sent: false, reason: "turned_off" };
 
     const { data: service } = await supabase
       .from("services")
@@ -112,6 +107,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
     const result = await sendAppEmail({
       templateName: "booking-reminder",
       recipientEmail: booking.customer_email,
+      businessId: booking.user_id,
       idempotencyKey: `booking-reminder-${booking.id}-manual`,
       templateData: {
         businessName: profile?.business_name || "Skedjual",
@@ -202,6 +198,7 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
     const result = await sendAppEmail({
       templateName: "booking-cancelled",
       recipientEmail: booking.customer_email,
+      businessId: booking.user_id,
       idempotencyKey: `booking-cancelled-${booking.id}`,
       templateData: {
         businessName: profile?.business_name || "Skedjual",

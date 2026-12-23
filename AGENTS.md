@@ -37,3 +37,8 @@
 - Check-in goes through the `check_in_booking` database function, because someone with only Scan QR must not be able to read bookings.
 - One People list (`src/components/people`) covers who takes bookings (`employees`) and who signs in (`team_members`), joined by `team_members.employee_id`. Roles are presets in `src/lib/team-access.ts` over the stored access fields, never a stored role, so the database has one source of truth.
 - Owners never type or see a team member's password: invitations and password links go through `issueTeamLink`, which stores only a hash and keeps one link per person. Call server actions through `callServer`, because a refusal comes back as a `Response` value and would otherwise look like success.
+
+- Skedjual has no plans or limits: every approved, active business gets what its switches allow. Do not add tiers back; the `subscriptions` table is unused.
+- Per-business switches live in `profiles.features`, which only platform admins may change (profile trigger); the one key an owner may set is `reminders_off_by_owner`. Enforce a switch in the database with `my_business_has` in a RESTRICTIVE policy, or in the email code, and cover it in `src/lib/admin-controls.test.sql`, because a hidden menu item is not a limit.
+- Platform admin actions are server functions in `src/lib/admin.functions.ts` that check the admin role and write to `admin_activity`; never change an account from the browser client, because the change would go unrecorded. Opening an account is recorded before access is given. Admin pages read accounts through `admin_account_summary`, which marks team and instructor logins with their business.
+- Pass `businessId` to `sendAppEmail`, because the admin Overview uses it to show whose email failed.

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { format } from "date-fns";
 
 export const Route = createFileRoute("/admin/bookings")({
+  // ?account= opens the list on one business.
+  validateSearch: (search: Record<string, unknown>): { account?: string } => (typeof search.account === "string" ? { account: search.account } : {}),
   component: AllBookingsPage,
 });
 
@@ -32,7 +34,9 @@ function AllBookingsPage() {
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [accounts, setAccounts] = useState<{ id: string; name: string; email: string }[]>([]);
   const [loading, setLoading] = useState(true);
-  const [accountFilter, setAccountFilter] = useState("all");
+  const { account: accountFilter = "all" } = Route.useSearch();
+  const navigate = useNavigate();
+  const setAccountFilter = (id: string) => void navigate({ to: "/admin/bookings", search: id === "all" ? {} : { account: id }, replace: true });
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -114,7 +118,7 @@ function AllBookingsPage() {
       <div className="flex items-start md:items-center justify-between mb-6 gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">All bookings</h1>
-          <p className="text-sm text-muted-foreground mt-1">Every booking across every account.</p>
+          <p className="text-sm text-muted-foreground mt-1">Every booking across every business.</p>
         </div>
         <Button onClick={downloadCsv} className="rounded-xl">
           <Download className="h-4 w-4 mr-1" /> Download CSV
@@ -125,7 +129,7 @@ function AllBookingsPage() {
         <Select value={accountFilter} onValueChange={setAccountFilter}>
           <SelectTrigger className="md:w-64 rounded-xl"><SelectValue placeholder="Account" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All accounts</SelectItem>
+            <SelectItem value="all">All businesses</SelectItem>
             {accounts.map((a) => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}
           </SelectContent>
         </Select>

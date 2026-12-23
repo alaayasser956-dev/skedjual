@@ -122,6 +122,7 @@ export const requestStudioCustomerLink = createServerFn({ method: "POST" })
     await sendAppEmail({
       templateName: "studio-access-link",
       recipientEmail: data.email,
+      businessId: biz.id,
       templateData: { businessName: biz.business_name ?? "your studio", link, brandColor: biz.brand_color ?? "#111111" },
     });
     return generic;

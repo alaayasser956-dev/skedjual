@@ -98,6 +98,7 @@ export async function notifyBookingCancelled(
         await sendAppEmail({
           templateName: "booking-cancelled-notification",
           recipientEmail: to,
+          businessId: booking.user_id,
           idempotencyKey: `booking-cancel-notify-${booking.id}-${to}`,
           templateData,
         });

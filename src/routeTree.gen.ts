@@ -26,7 +26,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TicketRouteImport } from './routes/ticket'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as AdminAccountsRouteImport } from './routes/admin.accounts'
+import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as BookBusinessIdRouteImport } from './routes/book.$businessId'
@@ -38,6 +38,8 @@ import { Route as DashboardLeadsRouteImport } from './routes/dashboard.leads'
 import { Route as DashboardScanRouteImport } from './routes/dashboard.scan'
 import { Route as DashboardServicesRouteImport } from './routes/dashboard.services'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
+import { Route as AdminAccountsIndexRouteImport } from './routes/admin.accounts.index'
+import { Route as AdminAccountsAccountIdRouteImport } from './routes/admin.accounts.$accountId'
 import { Route as ApiPublicContactRouteImport } from './routes/api/public/contact'
 import { Route as ApiPublicLeadsRouteImport } from './routes/api/public/leads'
 import { Route as DashboardStudioIndexRouteImport } from './routes/dashboard.studio.index'
@@ -136,9 +138,9 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminAccountsRoute = AdminAccountsRouteImport.update({
-  id: '/accounts',
-  path: '/accounts',
+const AdminActivityRoute = AdminActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminBookingsRoute = AdminBookingsRouteImport.update({
@@ -195,6 +197,16 @@ const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => DashboardRoute,
+} as any)
+const AdminAccountsIndexRoute = AdminAccountsIndexRouteImport.update({
+  id: '/accounts/',
+  path: '/accounts/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAccountsAccountIdRoute = AdminAccountsAccountIdRouteImport.update({
+  id: '/accounts/$accountId',
+  path: '/accounts/$accountId',
+  getParentRoute: () => AdminRoute,
 } as any)
 const ApiPublicContactRoute = ApiPublicContactRouteImport.update({
   id: '/api/public/contact',
@@ -277,7 +289,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/ticket': typeof TicketRoute
   '/unsubscribe': typeof UnsubscribeRoute
-  '/admin/accounts': typeof AdminAccountsRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/book/$businessId': typeof BookBusinessIdRoute
@@ -290,12 +302,14 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/admin/': typeof AdminIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
+  '/admin/accounts/': typeof AdminAccountsIndexRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
   '/api/public/bookings/ticket': typeof ApiPublicBookingsTicketRoute
@@ -318,7 +332,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/ticket': typeof TicketRoute
   '/unsubscribe': typeof UnsubscribeRoute
-  '/admin/accounts': typeof AdminAccountsRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/book/$businessId': typeof BookBusinessIdRoute
@@ -331,12 +345,14 @@ export interface FileRoutesByTo {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/admin': typeof AdminIndexRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
+  '/admin/accounts': typeof AdminAccountsIndexRoute
   '/dashboard/studio': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
   '/api/public/bookings/ticket': typeof ApiPublicBookingsTicketRoute
@@ -362,7 +378,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/ticket': typeof TicketRoute
   '/unsubscribe': typeof UnsubscribeRoute
-  '/admin/accounts': typeof AdminAccountsRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/book/$businessId': typeof BookBusinessIdRoute
@@ -375,12 +391,14 @@ export interface FileRoutesById {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/admin/': typeof AdminIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/commissions': typeof DashboardStudioCommissionsRoute
   '/dashboard/studio/packages': typeof DashboardStudioPackagesRoute
   '/dashboard/studio/setup': typeof DashboardStudioSetupRoute
+  '/admin/accounts/': typeof AdminAccountsIndexRoute
   '/dashboard/studio/': typeof DashboardStudioIndexRoute
   '/api/public/bookings/cancel': typeof ApiPublicBookingsCancelRoute
   '/api/public/bookings/ticket': typeof ApiPublicBookingsTicketRoute
@@ -407,7 +425,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/ticket'
     | '/unsubscribe'
-    | '/admin/accounts'
+    | '/admin/activity'
     | '/admin/bookings'
     | '/admin/settings'
     | '/book/$businessId'
@@ -420,12 +438,14 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/admin/'
     | '/dashboard/'
+    | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/commissions'
     | '/dashboard/studio/packages'
     | '/dashboard/studio/setup'
+    | '/admin/accounts/'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
     | '/api/public/bookings/ticket'
@@ -448,7 +468,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/ticket'
     | '/unsubscribe'
-    | '/admin/accounts'
+    | '/admin/activity'
     | '/admin/bookings'
     | '/admin/settings'
     | '/book/$businessId'
@@ -461,12 +481,14 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/admin'
     | '/dashboard'
+    | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/commissions'
     | '/dashboard/studio/packages'
     | '/dashboard/studio/setup'
+    | '/admin/accounts'
     | '/dashboard/studio'
     | '/api/public/bookings/cancel'
     | '/api/public/bookings/ticket'
@@ -491,7 +513,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/ticket'
     | '/unsubscribe'
-    | '/admin/accounts'
+    | '/admin/activity'
     | '/admin/bookings'
     | '/admin/settings'
     | '/book/$businessId'
@@ -504,12 +526,14 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/admin/'
     | '/dashboard/'
+    | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/commissions'
     | '/dashboard/studio/packages'
     | '/dashboard/studio/setup'
+    | '/admin/accounts/'
     | '/dashboard/studio/'
     | '/api/public/bookings/cancel'
     | '/api/public/bookings/ticket'
@@ -666,11 +690,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/accounts': {
-      id: '/admin/accounts'
-      path: '/accounts'
-      fullPath: '/admin/accounts'
-      preLoaderRoute: typeof AdminAccountsRouteImport
+    '/admin/activity': {
+      id: '/admin/activity'
+      path: '/activity'
+      fullPath: '/admin/activity'
+      preLoaderRoute: typeof AdminActivityRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/bookings': {
@@ -749,6 +773,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/settings'
       preLoaderRoute: typeof DashboardSettingsRouteImport
       parentRoute: typeof DashboardRoute
+    }
+    '/admin/accounts/': {
+      id: '/admin/accounts/'
+      path: '/accounts'
+      fullPath: '/admin/accounts/'
+      preLoaderRoute: typeof AdminAccountsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/accounts/$accountId': {
+      id: '/admin/accounts/$accountId'
+      path: '/accounts/$accountId'
+      fullPath: '/admin/accounts/$accountId'
+      preLoaderRoute: typeof AdminAccountsAccountIdRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/api/public/contact': {
       id: '/api/public/contact'
@@ -838,17 +876,21 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
-  AdminAccountsRoute: typeof AdminAccountsRoute
+  AdminActivityRoute: typeof AdminActivityRoute
   AdminBookingsRoute: typeof AdminBookingsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminAccountsAccountIdRoute: typeof AdminAccountsAccountIdRoute
+  AdminAccountsIndexRoute: typeof AdminAccountsIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminAccountsRoute: AdminAccountsRoute,
+  AdminActivityRoute: AdminActivityRoute,
   AdminBookingsRoute: AdminBookingsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminAccountsAccountIdRoute: AdminAccountsAccountIdRoute,
+  AdminAccountsIndexRoute: AdminAccountsIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

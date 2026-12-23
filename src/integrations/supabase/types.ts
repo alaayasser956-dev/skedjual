@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_activity: {
+        Row: {
+          action: string
+          admin_email: string
+          admin_id: string
+          created_at: string
+          detail: string
+          id: string
+          target_id: string | null
+          target_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          admin_email: string
+          admin_id: string
+          created_at?: string
+          detail?: string
+          id?: string
+          target_id?: string | null
+          target_name?: string
+        }
+        Update: {
+          action?: string
+          admin_email?: string
+          admin_id?: string
+          created_at?: string
+          detail?: string
+          id?: string
+          target_id?: string | null
+          target_name?: string
+        }
+        Relationships: []
+      }
       bookings: {
         Row: {
           attendance: string | null
@@ -318,6 +352,7 @@ export type Database = {
       }
       email_send_log: {
         Row: {
+          business_id: string | null
           created_at: string
           error_message: string | null
           id: string
@@ -329,6 +364,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          business_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -339,6 +375,7 @@ export type Database = {
           template_name: string
         }
         Update: {
+          business_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -1383,6 +1420,32 @@ export type Database = {
     }
     Functions: {
       business_owner_id: { Args: { _uid: string }; Returns: string }
+      admin_account_summary: {
+        Args: never
+        Returns: {
+          approval_status: string
+          booking_count: number
+          bookings_30d: number
+          business_id: string | null
+          business_module: string
+          business_name: string | null
+          client_count: number
+          created_at: string
+          email: string
+          features: Json
+          full_name: string | null
+          id: string
+          is_active: boolean
+          is_admin: boolean
+          last_booking_at: string | null
+          lead_form_enabled: boolean
+          logo_url: string | null
+          service_count: number
+          slug: string | null
+          team_count: number
+          upcoming_count: number
+        }[]
+      }
       can_manage_studio_session: {
         Args: { _instructor: string; _owner: string }
         Returns: boolean

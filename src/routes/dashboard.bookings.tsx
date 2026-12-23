@@ -21,7 +21,6 @@ import { endOfDay, format } from "date-fns";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
-import { hasFeature } from "@/lib/tiers";
 import { BookingQRCode, encodeBookingQR } from "@/components/BookingQRCode";
 import { LEAD_MEETING_NOTE } from "@/lib/booking-ticket";
 import { useServerFn } from "@tanstack/react-start";
@@ -82,7 +81,7 @@ const STATUS_LABELS: Record<BookingStatusFilter, string> = {
 const PAGE = 60;
 
 function BookingsPage() {
-  const { user, subscription, profile, businessId } = useAuth();
+  const { user, profile, businessId } = useAuth();
   const bizId = businessId ?? user?.id ?? "";
   const params = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -107,8 +106,6 @@ function BookingsPage() {
   const multiLocation = profile?.features?.multi_location_enabled !== false;
 
 
-  const tier = subscription?.tier ?? "starter";
-  const canRemind = hasFeature(tier, "emailReminders");
   const qrEnabled = profile?.features?.qr_enabled !== false;
   const emailRemindersEnabled = profile?.features?.email_reminders_enabled !== false;
 
@@ -194,10 +191,6 @@ function BookingsPage() {
   };
 
   const sendReminder = async (b: Booking) => {
-    if (!canRemind) {
-      toast.error("Email reminders are a Pro feature. Upgrade your plan to enable them.");
-      return;
-    }
     try {
       const res = await sendReminderFn({ data: { bookingId: b.id } });
       if (!res?.sent) {
@@ -205,7 +198,7 @@ function BookingsPage() {
           suppressed: `Emails to ${b.customer_email} bounced before, so this address is blocked. Check it for typos and update the booking's email.`,
           invalid_email: `${b.customer_email} is not a valid email address.`,
           cancelled: "This booking is cancelled.",
-          upgrade_required: "Manual reminders are a Pro feature.",
+          turned_off: "Email reminders are turned off for your account.",
           forbidden: "Only the business owner can send reminders for this booking.",
           not_found: "This booking has no customer email.",
         };
@@ -296,7 +289,7 @@ function BookingsPage() {
     if (new Date(b.starts_at) <= endOfDay(now)) {
       return <Button size="sm" variant="outline" onClick={() => void updateStatus(b, "completed")} className="rounded-lg"><CheckCircle2 className="mr-1 h-4 w-4" /> Mark done</Button>;
     }
-    if (emailRemindersEnabled && canRemind && b.customer_email && !b.reminder_sent_at) {
+    if (emailRemindersEnabled && b.customer_email && !b.reminder_sent_at) {
       return <Button size="sm" variant="outline" onClick={() => void sendReminder(b)} className="rounded-lg"><Mail className="mr-1 h-4 w-4" /> Send reminder</Button>;
     }
     return null;
@@ -305,7 +298,7 @@ function BookingsPage() {
   const moreActions = (b: Booking) => {
     const open = b.status === "pending" || b.status === "confirmed";
     const doneIsMain = new Date(b.starts_at) <= endOfDay(now);
-    const remindIsMain = !doneIsMain && canRemind && !b.reminder_sent_at;
+    const remindIsMain = !doneIsMain && !b.reminder_sent_at;
     const canEmail = emailRemindersEnabled && !!b.customer_email;
     return (
       <DropdownMenu>
@@ -321,7 +314,7 @@ function BookingsPage() {
             <DropdownMenuItem onSelect={() => void updateStatus(b, "completed")}><CheckCircle2 className="mr-2 h-4 w-4" /> Mark done</DropdownMenuItem>
           )}
           {b.status === "confirmed" && canEmail && !remindIsMain && (
-            <DropdownMenuItem onSelect={() => void sendReminder(b)}><Mail className="mr-2 h-4 w-4" /> {b.reminder_sent_at ? "Resend reminder" : "Send reminder"}{canRemind ? "" : " (Pro)"}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void sendReminder(b)}><Mail className="mr-2 h-4 w-4" /> {b.reminder_sent_at ? "Resend reminder" : "Send reminder"}</DropdownMenuItem>
           )}
           {b.status === "confirmed" && b.customer_phone && (
             <DropdownMenuItem onSelect={() => sendWhatsAppReminder(b)}><MessageCircle className="mr-2 h-4 w-4" /> WhatsApp reminder</DropdownMenuItem>

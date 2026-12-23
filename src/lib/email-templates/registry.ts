@@ -27,6 +27,8 @@ import { template as accessRequest } from './access-request'
 import { template as studioAccessLink } from './studio-access-link'
 import { template as leadSubmission } from './lead-submission'
 import { template as teamInvite } from './team-invite'
+import { template as accountApproved } from './account-approved'
+import { template as accountDeclined } from './account-declined'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'booking-confirmation': bookingConfirmation,
@@ -39,4 +41,6 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'studio-access-link': studioAccessLink,
   'lead-submission': leadSubmission,
   'team-invite': teamInvite,
+  'account-approved': accountApproved,
+  'account-declined': accountDeclined,
 }

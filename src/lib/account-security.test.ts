@@ -1,11 +1,9 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { isApprovedOwner, canSendAutomaticReminder } from "./account-security";
+import { isApprovedOwner, canSendAutomaticReminder, canSendReminder } from "./account-security";
 import { requireApprovedOwner } from "./team-owner.server";
 
 const approved = { approval_status: "approved", is_active: true, features: {} };
-const paid = { tier: "pro", status: "active", current_period_end: null };
-const now = Date.parse("2026-12-07T04:45:00Z");
 test("only an approved active owner can manage team accounts", () => {
   assert.equal(isApprovedOwner(approved, false), true);
   assert.equal(isApprovedOwner({ ...approved, approval_status: "pending" }, false), false);
@@ -21,24 +19,18 @@ test("team owner gate fails closed on profile or membership lookup errors", asyn
     await assert.rejects(requireApprovedOwner(fake, "owner"), (error: unknown) => error instanceof Response && error.status === 403);
   }
 });
-test("automatic reminders follow the account switch, not the paid plan", () => {
-  assert.equal(canSendAutomaticReminder(approved, paid, now), true);
-  assert.equal(canSendAutomaticReminder(approved, { ...paid, tier: "starter", status: "none" }, now), true);
-  assert.equal(canSendAutomaticReminder(approved, undefined, now), true);
-  assert.equal(canSendAutomaticReminder({ ...approved, features: { email_reminders_enabled: true } }, undefined, now), true);
+test("reminders need an approved, active account with the admin's switch on", () => {
+  for (const can of [canSendReminder, canSendAutomaticReminder]) {
+    assert.equal(can(approved), true);
+    assert.equal(can({ ...approved, features: { email_reminders_enabled: true } }), true);
+    assert.equal(can({ ...approved, features: { email_reminders_enabled: false } }), false);
+    assert.equal(can({ ...approved, approval_status: "pending" }), false);
+    assert.equal(can({ ...approved, is_active: false }), false);
+    assert.equal(can(undefined), false);
+  }
 });
-test("automatic reminders respect approval, activation and the owner's opt-out", () => {
-  assert.equal(canSendAutomaticReminder({ ...approved, approval_status: "pending" }, paid, now), false);
-  assert.equal(canSendAutomaticReminder({ ...approved, is_active: false }, paid, now), false);
-  assert.equal(canSendAutomaticReminder({ ...approved, features: { email_reminders_enabled: false } }, paid, now), false);
-  assert.equal(canSendAutomaticReminder(undefined, paid, now), false);
-});
-test("manual reminders need an approved active business on a paid plan, even if automatic reminders are switched off", async () => {
-  const { hasReminderEntitlement } = await import("./account-security");
-  assert.equal(hasReminderEntitlement(approved, paid, now), true);
-  assert.equal(hasReminderEntitlement(approved, { ...paid, tier: "starter" }, now), false);
-  assert.equal(hasReminderEntitlement(approved, null, now), false);
-  assert.equal(hasReminderEntitlement({ ...approved, is_active: false }, paid, now), false);
-  assert.equal(hasReminderEntitlement({ ...approved, approval_status: "pending" }, paid, now), false);
-  assert.equal(hasReminderEntitlement(approved, paid, now), true);
+test("an owner who turns automatic reminders off can still send one by hand", () => {
+  const off = { ...approved, features: { reminders_off_by_owner: true } };
+  assert.equal(canSendAutomaticReminder(off), false);
+  assert.equal(canSendReminder(off), true);
 });

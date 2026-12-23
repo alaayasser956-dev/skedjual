@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BarChart3, Calendar, LogOut, Menu, Settings, Shield, Users, X } from "lucide-react";
+import { ArrowLeft, BarChart3, Building2, Calendar, History, LogOut, Menu, Settings, Shield, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -24,8 +24,9 @@ export const Route = createFileRoute("/admin")({
 
 const navItems = [
   { to: "/admin" as const, label: "Overview", icon: BarChart3, exact: true },
-  { to: "/admin/accounts" as const, label: "Accounts", icon: Users, exact: false },
+  { to: "/admin/accounts" as const, label: "Businesses", icon: Building2, exact: false },
   { to: "/admin/bookings" as const, label: "All bookings", icon: Calendar, exact: false },
+  { to: "/admin/activity" as const, label: "Activity", icon: History, exact: false },
   { to: "/admin/settings" as const, label: "Settings", icon: Settings, exact: false },
 ];
 
