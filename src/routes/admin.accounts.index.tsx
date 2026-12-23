@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { adminCreateAccount } from "@/lib/admin.functions";
-import { accountName, accountState, isBusiness, type AccountState } from "@/lib/admin-accounts";
+import { BUSINESS_MODULES, MODULE_LABELS, accountName, accountState, isBusiness, type AccountState, type BusinessModule } from "@/lib/admin-accounts";
 import { callServer } from "@/lib/call-server";
 import { useAdminAccounts } from "@/lib/use-admin-accounts";
 
@@ -94,7 +94,7 @@ function CreateAccountDialog({ open, onOpenChange, onCreated }: { open: boolean;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [module, setModule] = useState<"standard" | "studios">("standard");
+  const [module, setModule] = useState<BusinessModule>("standard");
 
   useEffect(() => {
     if (!open) {
@@ -141,11 +141,10 @@ function CreateAccountDialog({ open, onOpenChange, onCreated }: { open: boolean;
           </div>
           <div className="space-y-2">
             <Label>Module</Label>
-            <Select value={module} onValueChange={(v) => setModule(v as "standard" | "studios")}>
+            <Select value={module} onValueChange={(v) => setModule(v as BusinessModule)}>
               <SelectTrigger className="rounded-xl" aria-label="Module"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="standard">Standard Skedjual</SelectItem>
-                <SelectItem value="studios">Skedjual Studios</SelectItem>
+                {BUSINESS_MODULES.map((m) => <SelectItem key={m} value={m}>{MODULE_LABELS[m]}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

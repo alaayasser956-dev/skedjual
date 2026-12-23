@@ -39,7 +39,7 @@ interface BookingRow {
   staff_name: string | null;
   location_id: string | null;
   client_ref: string | null;
-
+  visit_id: string | null;
 }
 
 interface ServiceLite { id: string; name: string; price_cents: number; location_id?: string | null }
@@ -151,7 +151,7 @@ function ClientsPage() {
       for (let page = 0; ; page++) {
         const { data, error } = await supabase
           .from("bookings")
-          .select("id, customer_name, customer_email, customer_phone, starts_at, status, service_id, notes, image_url, booking_code, staff_name, location_id, client_ref")
+          .select("id, customer_name, customer_email, customer_phone, starts_at, status, service_id, notes, image_url, booking_code, staff_name, location_id, client_ref, visit_id")
           .eq("user_id", bizId)
           .order("starts_at", { ascending: false })
           .range(page * size, page * size + size - 1);
@@ -236,7 +236,7 @@ function ClientsPage() {
       }
     }
 
-    return Array.from(map.values()).map((c) => ({ ...c, totalBookings: c.bookings.length }));
+    return Array.from(map.values()).map((c) => ({ ...c, totalBookings: new Set(c.bookings.map((b) => b.visit_id ?? b.id)).size }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookings, imported, services]);
 

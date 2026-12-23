@@ -1,6 +1,7 @@
 import { sendAppEmail } from "@/lib/email/send-app-email.server";
 import { className } from "./class-name.server";
 import { notifyTeamBookingEvent } from "./notify-team.server";
+import { loadVisitParts, partNames, partStaff, staffShares } from "./visit.server";
 
 /**
  * Server-only: notify the business owner and the assigned employee that a
@@ -15,7 +16,7 @@ export async function notifyBookingCancelled(
     const { data: booking } = await supabase
       .from("bookings")
       .select(
-        "id, user_id, service_id, class_session_id, customer_name, customer_email, customer_phone, starts_at, booking_code, staff_id, staff_name, location_id, location_name",
+        "id, user_id, service_id, class_session_id, customer_name, customer_email, customer_phone, starts_at, booking_code, staff_id, staff_name, location_id, location_name, visit_id",
       )
       .eq("id", bookingId)
       .maybeSingle();
@@ -47,7 +48,8 @@ export async function notifyBookingCancelled(
     }
 
     const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
-    const start = new Date(booking.starts_at);
+    const visit = await loadVisitParts(supabase, booking, "cancelled");
+    const start = new Date(visit?.[0].starts_at ?? booking.starts_at);
     // Show the time in the business's own time zone (the server runs in UTC).
     const timeZone = profile?.timezone || "Africa/Cairo";
     const dateText = start.toLocaleDateString("en-US", {
@@ -62,8 +64,8 @@ export async function notifyBookingCancelled(
       customerName: booking.customer_name,
       customerEmail: booking.customer_email,
       customerPhone: booking.customer_phone || "",
-      serviceName: service?.name || (await className(supabase, booking.class_session_id)) || "an appointment",
-      staffName: booking.staff_name || "",
+      serviceName: visit ? partNames(visit) : service?.name || (await className(supabase, booking.class_session_id)) || "an appointment",
+      staffName: visit ? partStaff(visit) : booking.staff_name || "",
       locationName,
       dateText: service?.has_schedule === false ? "" : dateText,
       timeText: service?.has_time === false || service?.has_schedule === false ? "" : timeText,
@@ -79,29 +81,40 @@ export async function notifyBookingCancelled(
     const staffList = Array.isArray(service?.staff_members)
       ? (service.staff_members as Array<{ id?: string; email?: string | null }>)
       : [];
-    const staffEmail = booking.staff_id
+    // In a visit, each person is told about their own services only.
+    const shares = visit ? await staffShares(supabase, booking.user_id, visit) : [];
+    const shareData = (parts: NonNullable<typeof visit>) => ({
+      ...templateData, serviceName: partNames(parts), staffName: partStaff(parts),
+      timeText: new Date(parts[0].starts_at).toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }),
+    });
+    const staffEmail = booking.staff_id && !visit
       ? staffList.find((m) => m?.id === booking.staff_id)?.email
       : null;
     if (staffEmail && staffEmail.includes("@")) recipients.push(staffEmail);
+    recipients.push(...shares.map((s) => s.email));
 
     const unique = [...new Set(recipients.map((e) => e.trim().toLowerCase()))];
     await notifyTeamBookingEvent(supabase, {
       ownerId: booking.user_id,
       locationId: booking.location_id ?? service?.location_id ?? null,
       staffId: booking.staff_id ?? null,
+      parts: visit ?? undefined,
+      timeZone,
       bookingId: booking.id,
       kind: "cancelled",
       templateData,
       alreadyNotified: unique,
     });
+    const owner = profile?.email?.trim().toLowerCase();
     for (const to of unique) {
+      const share = to === owner ? undefined : shares.find((s) => s.email.trim().toLowerCase() === to);
       try {
         await sendAppEmail({
           templateName: "booking-cancelled-notification",
           recipientEmail: to,
           businessId: booking.user_id,
           idempotencyKey: `booking-cancel-notify-${booking.id}-${to}`,
-          templateData,
+          templateData: share ? shareData(share.parts) : templateData,
         });
       } catch {
         // non-critical

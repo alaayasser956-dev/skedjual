@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { BookingTicket } from "@/lib/booking-ticket";
+import { lengthLabel } from "@/lib/salon";
 
 export const Route = createFileRoute("/ticket")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -123,7 +124,7 @@ function TicketPage() {
 function TicketDetails({ ticket }: { ticket: BookingTicket }) {
   const status = STATUS[ticket.status];
   const cancelled = ticket.status === "cancelled";
-  const time = [ticket.timeText, ticket.durationMinutes ? `${ticket.durationMinutes} min` : ""].filter(Boolean).join(" · ");
+  const time = [ticket.timeText, ticket.durationMinutes ? lengthLabel(ticket.durationMinutes) : ""].filter(Boolean).join(" · ");
   return (
     <section className="px-6 pt-6 pb-6">
       <header className="flex items-center gap-3">

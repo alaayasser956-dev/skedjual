@@ -26,14 +26,18 @@ export const Route = createFileRoute("/api/public/bookings/cancel")({
 
         const { data: booking, error } = await supabaseAdmin
           .from("bookings")
-          .select("id, user_id, confirmation_token, status, starts_at, service_id, class_session_id")
+          .select("id, user_id, confirmation_token, status, starts_at, service_id, class_session_id, visit_id")
           .eq("id", bookingId)
           .maybeSingle();
 
         if (error || !booking || booking.confirmation_token !== token) {
           return Response.json({ ok: false, error: "not_found" }, { status: 404 });
         }
-        if (booking.status === "cancelled") {
+        // A salon visit is cancelled as a whole.
+        const { loadVisitParts } = await import("@/lib/email/visit.server");
+        const visit = await loadVisitParts(supabaseAdmin, booking);
+        const status = visit?.find((p) => p.status === "pending" || p.status === "confirmed")?.status ?? visit?.[0].status ?? booking.status;
+        if (status === "cancelled") {
           return Response.json({ ok: true, alreadyCancelled: true });
         }
 
@@ -52,7 +56,7 @@ export const Route = createFileRoute("/api/public/bookings/cancel")({
           ? await supabaseAdmin.from("services").select("has_schedule").eq("id", booking.service_id).maybeSingle()
           : { data: null };
         const cancel = getCancelState(
-          { status: booking.status, startsAt: booking.starts_at, hasSchedule: service?.has_schedule !== false, cutoffHours },
+          { status, startsAt: visit?.[0].starts_at ?? booking.starts_at, hasSchedule: service?.has_schedule !== false, cutoffHours },
           Date.now(),
         );
         if (!cancel.allowed) {
@@ -62,7 +66,7 @@ export const Route = createFileRoute("/api/public/bookings/cancel")({
         const { error: updErr } = await supabaseAdmin
           .from("bookings")
           .update({ status: "cancelled" })
-          .eq("id", bookingId);
+          .in("id", visit ? visit.filter((p) => p.status !== "completed").map((p) => p.id) : [bookingId]);
 
         if (updErr) {
           return Response.json({ ok: false, error: "update_failed" }, { status: 500 });

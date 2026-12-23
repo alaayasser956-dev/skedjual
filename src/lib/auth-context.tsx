@@ -51,7 +51,7 @@ export interface BusinessProfile {
   approval_status: "pending" | "approved" | "rejected";
   is_active: boolean;
   features: AccountFeatures;
-  business_module?: "standard" | "studios";
+  business_module?: "standard" | "studios" | "salon";
   studio_rules?: StudioRules;
   /** Sales lead form on the booking page; only the platform admin can switch it on. */
   lead_form_enabled?: boolean;
@@ -103,6 +103,8 @@ interface AuthCtx {
   instructorOff: boolean;
   /** The business has the Skedjual Studios module turned on by the platform admin. */
   isStudio: boolean;
+  /** The business has the Skedjual Salon module: visits with several services. */
+  isSalon: boolean;
   permissions: TeamPermissions;
   allowedLocationIds: string[] | null;
   /** The employee whose bookings are the only ones this login sees ("none" when not linked), or null. */
@@ -227,6 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const isStudio = profile?.business_module === "studios";
+  const isSalon = profile?.business_module === "salon";
   const permissions = resolvePermissions(membership, !!instructor);
   const allowedLocationIds = resolveLocationIds(membership);
   const ownStaffId = resolveOwnStaffId(membership);
@@ -235,7 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider
       value={{
         user, session, loading, profile, isAdmin,
-        businessId, membership, instructor, instructorOff, isStudio, permissions, allowedLocationIds, ownStaffId,
+        businessId, membership, instructor, instructorOff, isStudio, isSalon, permissions, allowedLocationIds, ownStaffId,
         refreshProfile, signOut,
       }}
     >

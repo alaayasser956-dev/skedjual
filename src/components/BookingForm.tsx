@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { addDays, format } from "date-fns";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/data-client";
-import { fetchAllRows } from "@/lib/fetch-all";
 import { isDemoDashboard } from "@/lib/demo/demo-mode";
 import { useAuth } from "@/lib/auth-context";
 import { Chip } from "@/components/Chip";
+import { ClientPicker, useClientPicker } from "@/components/ClientPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-interface ClientLite { id: string; name: string; email: string | null; phone: string | null; client_code: string | null }
 interface StaffLite { id: string; name: string; is_active?: boolean }
 export interface BookingFormService {
   id: string;
@@ -32,18 +31,12 @@ interface Props {
   onCreated: () => void;
 }
 
-const digits = (v: string | null) => (v ?? "").replace(/\D/g, "");
-
 /** Add a booking by hand. Mount it fresh for each opening. */
 export function BookingForm({ services, locations, onClose, onCreated }: Props) {
   const { user, businessId, allowedLocationIds, ownStaffId } = useAuth();
   const bizId = businessId ?? user?.id ?? "";
-  const [clients, setClients] = useState<ClientLite[]>([]);
+  const picker = useClientPicker(bizId);
   const [employees, setEmployees] = useState<StaffLite[]>([]);
-  const [client, setClient] = useState<ClientLite | null>(null);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
   const [serviceId, setServiceId] = useState("");
   // Someone who only sees their own bookings adds them for themselves.
   const [staffId, setStaffId] = useState(ownStaffId ?? "");
@@ -61,20 +54,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
     if (!bizId) return;
     void supabase.from("employees").select("id, name, is_active").eq("user_id", bizId).order("name")
       .then(({ data }) => setEmployees((data ?? []) as StaffLite[]));
-    void fetchAllRows((from, to) =>
-      supabase.from("imported_clients").select("id, name, email, phone, client_code").eq("user_id", bizId)
-        .order("client_seq", { ascending: true }).order("id").range(from, to),
-    ).then(({ data }) => setClients(data as ClientLite[]));
   }, [bizId]);
-
-  const matches = useMemo(() => {
-    const q = name.trim().toLowerCase();
-    if (client || q.length < 2) return [];
-    const d = digits(q);
-    return clients
-      .filter((c) => [c.name, c.email, c.client_code].some((v) => v?.toLowerCase().includes(q)) || (d.length >= 3 && digits(c.phone).includes(d)))
-      .slice(0, 5);
-  }, [clients, client, name]);
 
   const service = services.find((s) => s.id === serviceId);
   const serviceStaff = (service?.staff_members ?? []).filter((m) => m.is_active !== false);
@@ -96,35 +76,10 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
       ].filter((g) => g.items.length > 0)
     : [{ label: "", items: services }];
 
-  /**
-   * The client record this booking belongs to. With an email the database finds or
-   * creates it; without one it is done here, because a blank email cannot identify anyone.
-   */
-  const findClient = async (): Promise<{ id: string | null; error?: string }> => {
-    if (client) return { id: client.id };
-    if (email.trim()) return { id: null };
-    const d = digits(phone);
-    const byPhone = d.length >= 7;
-    if (byPhone) {
-      // Looks through every client of the business, including ones this account can't open, so nobody is added twice.
-      const { data: match, error: matchError } = await supabase.rpc("find_client_by_phone", { p_owner: bizId, p_phone: phone });
-      if (matchError) return { id: null, error: matchError.message };
-      if (match) return { id: match };
-    } else {
-      const { data: found, error: findError } = await supabase.from("imported_clients").select("id").eq("user_id", bizId)
-        .eq("name_key", name.trim().toLowerCase()).order("created_at").limit(1);
-      if (findError) return { id: null, error: findError.message };
-      if (found?.[0]) return { id: found[0].id };
-    }
-    const { data: added, error } = await supabase.from("imported_clients")
-      .insert({ user_id: bizId, name: name.trim(), email: null, phone: phone.trim() || null }).select("id").single();
-    return error ? { id: null, error: error.message } : { id: added.id };
-  };
-
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || saving) return;
-    if (!client && !name.trim()) return toast.error("Add the client's name");
+    if (!picker.ready) return toast.error("Add the client's name");
     if (!date || !time) return toast.error("Pick a date and time");
     if (ownStaffId && !staffOptions.some((m) => m.id === ownStaffId)) return toast.error("Your account isn't linked to an employee yet. Ask the business owner to link it.");
     setSaving(true);
@@ -136,15 +91,15 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
       if (error) return fail(error.message);
       imageUrl = supabase.storage.from("business-assets").getPublicUrl(path).data.publicUrl;
     }
-    const owner = await findClient();
+    const owner = await picker.findClient();
     if (owner.error) return fail(owner.error);
     const staff = staffOptions.find((m) => m.id === staffId);
     const { data: added, error } = await supabase.from("bookings").insert({
       user_id: bizId,
       client_ref: owner.id,
-      customer_name: client?.name ?? name.trim(),
-      customer_email: (client ? client.email ?? "" : email).trim(),
-      customer_phone: (client ? client.phone ?? "" : phone).trim() || null,
+      customer_name: picker.contact.name,
+      customer_email: picker.contact.email,
+      customer_phone: picker.contact.phone || null,
       service_id: service?.id ?? null,
       starts_at: new Date(`${date}T${time}`).toISOString(),
       duration_minutes: Math.max(5, Math.min(480, parseInt(duration) || 30)),
@@ -172,40 +127,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
         <DialogHeader className="border-b border-border px-5 py-4 text-left sm:px-6"><DialogTitle>Add booking</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden px-5 py-5 sm:px-6">
-            {client ? (
-              <div className="space-y-2">
-                <p className="text-sm font-medium">Client</p>
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3 pl-4">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{client.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{[client.phone, client.email].filter(Boolean).join(" · ") || client.client_code}</p>
-                  </div>
-                  <Button type="button" size="sm" variant="ghost" className="rounded-lg" onClick={() => { setClient(null); setName(""); }}>Change</Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label htmlFor="bk-name">Client</Label>
-                  <Input id="bk-name" autoFocus required maxLength={200} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder="Type a name or phone number" className="rounded-xl" />
-                  {matches.length > 0 && (
-                    <div className="overflow-hidden rounded-2xl border border-border">
-                      <p className="px-4 pb-1 pt-2.5 text-xs text-muted-foreground">Your clients</p>
-                      {matches.map((c) => (
-                        <button key={c.id} type="button" onClick={() => setClient(c)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-secondary">
-                          <span className="truncate font-medium">{c.name}</span>
-                          <span className="shrink-0 text-xs text-muted-foreground">{c.phone || c.client_code}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Input type="tel" aria-label="Phone (optional)" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (optional)" className="rounded-xl" />
-                  <Input type="email" aria-label="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" className="rounded-xl" />
-                </div>
-              </div>
-            )}
+            <ClientPicker picker={picker} />
 
             <div className="space-y-2">
               <Label htmlFor="bk-service">Service</Label>

@@ -9,6 +9,12 @@ export function nowIn(timeZone: string): TZDate {
   return TZDate.tz(timeZone || DEFAULT_TIMEZONE);
 }
 
+/** "Africa/Cairo" -> "Cairo time" for the note under the times. */
+export function timeZoneLabel(timeZone: string) {
+  const city = timeZone.split("/").pop()?.replace(/_/g, " ");
+  return city ? `${city} time` : timeZone;
+}
+
 export interface WorkingHoursDay {
   enabled: boolean;
   open: string;

@@ -78,6 +78,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
           updated_at: string
           user_id: string
+          visit_id: string | null
           whatsapp_consent: boolean
         }
         ComputedFields: never
@@ -110,6 +111,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["booking_status"]
           updated_at?: string
           user_id: string
+          visit_id?: string | null
           whatsapp_consent?: boolean
         }
         Update: {
@@ -141,6 +143,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["booking_status"]
           updated_at?: string
           user_id?: string
+          visit_id?: string | null
           whatsapp_consent?: boolean
         }
         Relationships: [
@@ -1803,6 +1806,21 @@ export type Database = {
         }[]
       }
       studio_mark_all_attended: { Args: { p_session_id: string }; Returns: number }
+      get_salon_public_info: { Args: { p_business_id: string }; Returns: boolean }
+      is_salon_business: { Args: { _owner: string }; Returns: boolean }
+      salon_book_visit: {
+        Args: { p_business_id: string; p_email: string; p_items: Json; p_name: string; p_notes?: string; p_phone?: string; p_starts_at: string }
+        Returns: { booking_code: string; booking_id: string; confirmation_token: string; plan: Json }[]
+      }
+      salon_check_visit: { Args: { p_items: Json; p_starts_at: string; p_visit_id?: string }; Returns: Json }
+      salon_save_visit: {
+        Args: { p_customer: Json; p_items: Json; p_owner: string; p_starts_at: string; p_status?: string; p_visit_id: string | null }
+        Returns: string
+      }
+      salon_visit_times: {
+        Args: { p_business_id: string; p_day: string; p_items: Json; p_search?: number }
+        Returns: { ends_at: string; plan: Json; starts_at: string }[]
+      }
       studio_mark_paid: { Args: { p_employee_id: string; p_month: string }; Returns: number }
       studio_my_clients: {
         Args: never

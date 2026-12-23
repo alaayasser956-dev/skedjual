@@ -14,6 +14,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { BookingForm } from "@/components/BookingForm";
+import { VisitForm } from "@/components/salon/VisitForm";
+import { collapseVisits, joinNames, lengthLabel, visitSummary, type Visit } from "@/lib/salon";
 import { BookingStatusBadge } from "@/components/BookingStatusBadge";
 import { BOOKING_RANGES, BOOKING_STATUSES, dayLabel, groupByDay, listBookings, type BookingRange, type BookingStatusFilter } from "@/lib/booking-list";
 import { useBookingStatus } from "@/lib/use-booking-status";
@@ -59,7 +61,11 @@ interface Booking {
   location_id: string | null;
   class_session_id?: string | null;
   class_sessions?: { name: string } | null;
+  visit_id?: string | null;
+  client_ref?: string | null;
 }
+/** A booking as listed: a salon visit is one entry with every service in `parts`. */
+type Entry = Visit<Booking>;
 
 interface StaffMemberLite { id: string; name: string; is_active?: boolean }
 interface LocationLite { id: string; name: string }
@@ -83,7 +89,7 @@ const STATUS_LABELS: Record<BookingStatusFilter, string> = {
 const PAGE = 60;
 
 function BookingsPage() {
-  const { user, profile, businessId, isStudio } = useAuth();
+  const { user, profile, businessId, isStudio, isSalon } = useAuth();
   const bizId = businessId ?? user?.id ?? "";
   const params = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -91,16 +97,17 @@ function BookingsPage() {
   const [status, setStatus] = useState<BookingStatusFilter>(params.status ?? "active");
   const [search, setSearch] = useState("");
   const [visible, setVisible] = useState(PAGE);
-  const [cancelling, setCancelling] = useState<Booking | null>(null);
+  const [cancelling, setCancelling] = useState<Entry | null>(null);
   const [cancelWhatsApp, setCancelWhatsApp] = useState(true);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [rows, setBookings] = useState<Booking[]>([]);
+  const bookings = useMemo(() => collapseVisits(rows), [rows]);
   const [services, setServices] = useState<ServiceLite[]>([]);
   const [loading, setLoading] = useState(true);
   // Kept in the address, so the + button works from any page and Back closes the form.
   const showAdd = (add: boolean) => void navigate({ search: ({ add: _add, ...rest }) => (add ? { ...rest, add } : rest), replace: !add });
   const [leadBookingIds, setLeadBookingIds] = useState<Set<string>>(new Set());
   const [qrBooking, setQrBooking] = useState<Booking | null>(null);
-  const [editBooking, setEditBooking] = useState<Booking | null>(null);
+  const [editBooking, setEditBooking] = useState<Entry | null>(null);
   const [fromDate, setFromDate] = useState<Date | undefined>(undefined);
   const [toDate, setToDate] = useState<Date | undefined>(undefined);
   const [locations, setLocations] = useState<LocationLite[]>([]);
@@ -117,7 +124,7 @@ function BookingsPage() {
     const { data } = await fetchAllRows((from, to) =>
       supabase
         .from("bookings")
-        .select("id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, reminder_sent_at, reminder_confirmed_at, service_id, confirmation_token, image_url, booking_code, staff_id, staff_name, location_id" + (isStudio ? ", class_session_id, class_sessions(name)" : ""))
+        .select("id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, reminder_sent_at, reminder_confirmed_at, service_id, confirmation_token, image_url, booking_code, staff_id, staff_name, location_id, client_ref, visit_id" + (isStudio ? ", class_session_id, class_sessions(name)" : ""))
         .eq("user_id", bizId)
         .order("starts_at", { ascending: false }).order("id").range(from, to));
     setBookings((data ?? []) as unknown as Booking[]);
@@ -147,7 +154,7 @@ function BookingsPage() {
   const sendReminderFn = demoAware(useServerFn(sendBookingReminder), (options?: { data?: { bookingId?: string } }) => demoActions.markReminderSent(options?.data?.bookingId ?? ""));
   const sendCancellationFn = demoAware(useServerFn(sendBookingCancellation), () => ({ sent: false }));
 
-  const sendCancellationWhatsApp = (b: Booking) => {
+  const sendCancellationWhatsApp = (b: Entry) => {
     if (!b.customer_phone) return;
     const phone = b.customer_phone.replace(/\D/g, "");
     if (!phone) return;
@@ -168,13 +175,13 @@ function BookingsPage() {
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   };
 
-  const updateStatus = async (b: Booking, next: "confirmed" | "completed") => {
-    if (await saveStatus(b.id, next)) void load();
+  const updateStatus = async (b: Entry, next: "confirmed" | "completed") => {
+    if (await saveStatus(b.id, next, b.visit_id)) void load();
   };
 
-  const askToCancel = (b: Booking) => { setCancelWhatsApp(true); setCancelling(b); };
-  const cancelBooking = async (b: Booking) => {
-    if (!(await saveStatus(b.id, "cancelled"))) return;
+  const askToCancel = (b: Entry) => { setCancelWhatsApp(true); setCancelling(b); };
+  const cancelBooking = async (b: Entry) => {
+    if (!(await saveStatus(b.id, "cancelled", b.visit_id))) return;
     sendCancellationFn({ data: { bookingId: b.id } })
       .then((r) => {
         if (r?.sent) toast.success(`Cancellation email sent to ${b.customer_email}`);
@@ -184,15 +191,15 @@ function BookingsPage() {
     void load();
   };
 
-  const deleteBooking = async (id: string) => {
+  const deleteBooking = async (b: Entry) => {
     if (!confirm("Delete this booking? This cannot be undone.")) return;
-    const { error } = await supabase.from("bookings").delete().eq("id", id);
+    const { error } = await (b.visit_id ? supabase.from("bookings").delete().eq("visit_id", b.visit_id) : supabase.from("bookings").delete().eq("id", b.id));
     if (error) return toast.error(error.message);
     toast.success("Booking deleted");
     load();
   };
 
-  const sendReminder = async (b: Booking) => {
+  const sendReminder = async (b: Entry) => {
     try {
       const res = await sendReminderFn({ data: { bookingId: b.id } });
       if (!res?.sent) {
@@ -218,7 +225,7 @@ function BookingsPage() {
   /** Lead form meetings have no check-in QR code. */
   const isLeadMeeting = (b: Booking) => b.notes === LEAD_MEETING_NOTE || leadBookingIds.has(b.id);
 
-  const buildWhatsAppText = (b: Booking, kind: "confirmation" | "reminder") => {
+  const buildWhatsAppText = (b: Entry, kind: "confirmation" | "reminder") => {
     const biz = profile?.business_name || "We";
     const when = format(new Date(b.starts_at), "EEE, MMM d 'at' h:mm a");
     const svc = bookedName(b);
@@ -243,7 +250,7 @@ function BookingsPage() {
     ].filter(Boolean).join("\n");
   };
 
-  const openWhatsApp = (b: Booking, kind: "confirmation" | "reminder") => {
+  const openWhatsApp = (b: Entry, kind: "confirmation" | "reminder") => {
     if (!b.customer_phone) {
       toast.error("This booking has no phone number.");
       return;
@@ -263,13 +270,19 @@ function BookingsPage() {
     document.body.removeChild(a);
   };
 
-  const sendWhatsApp = (b: Booking) => openWhatsApp(b, "confirmation");
-  const sendWhatsAppReminder = (b: Booking) => openWhatsApp(b, "reminder");
+  const sendWhatsApp = (b: Entry) => openWhatsApp(b, "confirmation");
+  const sendWhatsAppReminder = (b: Entry) => openWhatsApp(b, "reminder");
 
 
   const serviceName = (id: string | null) => services.find((s) => s.id === id)?.name;
   /** What the booking is for: a service, or a class in a studio. */
-  const bookedName = (b: Booking) => serviceName(b.service_id) ?? b.class_sessions?.name;
+  const bookedName = (b: Entry) =>
+    b.parts.length > 1 ? joinNames(b.parts.map((p) => serviceName(p.service_id) ?? "Service")) : serviceName(b.service_id) ?? b.class_sessions?.name;
+  /** The same, with who does it. */
+  const bookedFor = (b: Entry) =>
+    b.parts.length > 1
+      ? visitSummary(b.parts.map((p) => ({ name: serviceName(p.service_id) ?? "Service", staff: p.staff_name })))
+      : [bookedName(b), b.staff_name && `with ${b.staff_name}`].filter(Boolean).join(" ") || "No service";
 
   const bookingLocationId = (b: Booking) =>
     b.location_id ?? services.find((s) => s.id === b.service_id)?.location_id ?? null;
@@ -277,7 +290,7 @@ function BookingsPage() {
   const now = new Date();
   const locationMatches = (b: Booking) => locationFilter === "all" || bookingLocationId(b) === locationFilter;
   const shown = params.booking
-    ? bookings.filter((b) => b.id === params.booking)
+    ? bookings.filter((b) => b.parts.some((p) => p.id === params.booking))
     : listBookings(bookings, { range, status, search, from: fromDate, to: toDate }, now).filter(locationMatches);
   const filtered = range !== "upcoming" || status !== "active" || !!search || !!fromDate || locationFilter !== "all";
   const clearDates = () => { setFromDate(undefined); setToDate(undefined); };
@@ -285,7 +298,7 @@ function BookingsPage() {
   useEffect(() => { setVisible(PAGE); }, [range, status, search, fromDate, toDate, locationFilter]);
 
   /** The one thing most likely to be needed next; everything else is in the menu. */
-  const mainAction = (b: Booking) => {
+  const mainAction = (b: Entry) => {
     if (b.status === "pending") {
       return <Button size="sm" onClick={() => void updateStatus(b, "confirmed")} className="rounded-lg"><CheckCircle2 className="mr-1 h-4 w-4" /> Confirm</Button>;
     }
@@ -299,7 +312,7 @@ function BookingsPage() {
     return null;
   };
 
-  const moreActions = (b: Booking) => {
+  const moreActions = (b: Entry) => {
     const open = b.status === "pending" || b.status === "confirmed";
     const doneIsMain = new Date(b.starts_at) <= endOfDay(now);
     const remindIsMain = !doneIsMain && !b.reminder_sent_at;
@@ -333,13 +346,13 @@ function BookingsPage() {
             <DropdownMenuItem onSelect={() => askToCancel(b)} className="text-destructive focus:text-destructive"><X className="mr-2 h-4 w-4" /> Cancel booking</DropdownMenuItem>
           )}
           {/* A class booking holds attendance and used sessions, so it is cancelled, never deleted. */}
-          {!b.class_session_id && <DropdownMenuItem onSelect={() => void deleteBooking(b.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
+          {!b.class_session_id && <DropdownMenuItem onSelect={() => void deleteBooking(b)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
     );
   };
 
-  const bookingCard = (b: Booking) => {
+  const bookingCard = (b: Entry) => {
     const at = new Date(b.starts_at);
     const service = services.find((x) => x.id === b.service_id);
     const hasTime = service?.has_time !== false;
@@ -348,7 +361,7 @@ function BookingsPage() {
         <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-3 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:items-center">
           <div className="self-start sm:self-center">
             <p className="whitespace-nowrap text-sm font-semibold">{hasTime ? format(at, "h:mm a") : "Any time"}</p>
-            {service?.has_duration !== false && <p className="mt-0.5 text-xs text-muted-foreground">{b.duration_minutes} min</p>}
+            {service?.has_duration !== false && <p className="mt-0.5 text-xs text-muted-foreground">{lengthLabel(b.duration_minutes)}</p>}
           </div>
           <div className="flex min-w-0 items-start gap-3">
             {b.image_url && (
@@ -360,7 +373,7 @@ function BookingsPage() {
                 <BookingStatusBadge status={b.status} />
                 {b.reminder_confirmed_at && <span className="flex items-center gap-1 text-xs text-muted-foreground"><CheckCircle2 className="h-3 w-3" /> Client confirmed</span>}
               </div>
-              <p className="mt-0.5 text-sm">{[bookedName(b), b.staff_name && `with ${b.staff_name}`].filter(Boolean).join(" ") || "No service"}</p>
+              <p className="mt-0.5 text-sm">{bookedFor(b)}</p>
               <p className="mt-0.5 break-words text-xs text-muted-foreground">
                 {[b.customer_phone, b.customer_email.endsWith("@skedjual.local") ? null : b.customer_email, profile?.show_booking_codes && b.booking_code].filter(Boolean).join(" · ")}
               </p>
@@ -492,9 +505,13 @@ function BookingsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <EditBookingDialog booking={editBooking} services={services} onClose={() => setEditBooking(null)} onSaved={load} />
+      <EditBookingDialog booking={isSalon && editBooking?.visit_id ? null : editBooking} services={services} onClose={() => setEditBooking(null)} onSaved={load} />
 
-      {params.add && !loading && !isStudio && (
+      {isSalon && (editBooking?.visit_id || (params.add && !editBooking)) && !loading && (
+        <VisitForm visit={editBooking ?? undefined} onClose={() => (editBooking ? setEditBooking(null) : showAdd(false))}
+          onSaved={() => { if (editBooking) setEditBooking(null); else showAdd(false); void load(); }} />
+      )}
+      {params.add && !loading && !isStudio && !isSalon && (
         <BookingForm services={services} locations={locations} onClose={() => showAdd(false)} onCreated={() => { showAdd(false); void load(); }} />
       )}
 

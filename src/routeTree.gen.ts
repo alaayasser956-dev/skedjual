@@ -33,6 +33,7 @@ import { Route as BookBusinessIdRouteImport } from './routes/book.$businessId'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardAccountRouteImport } from './routes/dashboard.account'
 import { Route as DashboardBookingsRouteImport } from './routes/dashboard.bookings'
+import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calendar'
 import { Route as DashboardClientsRouteImport } from './routes/dashboard.clients'
 import { Route as DashboardLeadsRouteImport } from './routes/dashboard.leads'
 import { Route as DashboardScanRouteImport } from './routes/dashboard.scan'
@@ -175,6 +176,11 @@ const DashboardBookingsRoute = DashboardBookingsRouteImport.update({
   path: '/bookings',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardCalendarRoute = DashboardCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardClientsRoute = DashboardClientsRouteImport.update({
   id: '/clients',
   path: '/clients',
@@ -307,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/book/$businessId': typeof BookBusinessIdRoute
   '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/bookings': typeof DashboardBookingsRoute
+  '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/clients': typeof DashboardClientsRoute
   '/dashboard/leads': typeof DashboardLeadsRoute
   '/dashboard/scan': typeof DashboardScanRoute
@@ -352,6 +359,7 @@ export interface FileRoutesByTo {
   '/book/$businessId': typeof BookBusinessIdRoute
   '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/bookings': typeof DashboardBookingsRoute
+  '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/clients': typeof DashboardClientsRoute
   '/dashboard/leads': typeof DashboardLeadsRoute
   '/dashboard/scan': typeof DashboardScanRoute
@@ -400,6 +408,7 @@ export interface FileRoutesById {
   '/book/$businessId': typeof BookBusinessIdRoute
   '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/bookings': typeof DashboardBookingsRoute
+  '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/clients': typeof DashboardClientsRoute
   '/dashboard/leads': typeof DashboardLeadsRoute
   '/dashboard/scan': typeof DashboardScanRoute
@@ -449,6 +458,7 @@ export interface FileRouteTypes {
     | '/book/$businessId'
     | '/dashboard/account'
     | '/dashboard/bookings'
+    | '/dashboard/calendar'
     | '/dashboard/clients'
     | '/dashboard/leads'
     | '/dashboard/scan'
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/book/$businessId'
     | '/dashboard/account'
     | '/dashboard/bookings'
+    | '/dashboard/calendar'
     | '/dashboard/clients'
     | '/dashboard/leads'
     | '/dashboard/scan'
@@ -541,6 +552,7 @@ export interface FileRouteTypes {
     | '/book/$businessId'
     | '/dashboard/account'
     | '/dashboard/bookings'
+    | '/dashboard/calendar'
     | '/dashboard/clients'
     | '/dashboard/leads'
     | '/dashboard/scan'
@@ -763,6 +775,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardBookingsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/calendar': {
+      id: '/dashboard/calendar'
+      path: '/calendar'
+      fullPath: '/dashboard/calendar'
+      preLoaderRoute: typeof DashboardCalendarRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/clients': {
       id: '/dashboard/clients'
       path: '/clients'
@@ -936,6 +955,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 interface DashboardRouteChildren {
   DashboardAccountRoute: typeof DashboardAccountRoute
   DashboardBookingsRoute: typeof DashboardBookingsRoute
+  DashboardCalendarRoute: typeof DashboardCalendarRoute
   DashboardClientsRoute: typeof DashboardClientsRoute
   DashboardLeadsRoute: typeof DashboardLeadsRoute
   DashboardScanRoute: typeof DashboardScanRoute
@@ -954,6 +974,7 @@ interface DashboardRouteChildren {
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccountRoute: DashboardAccountRoute,
   DashboardBookingsRoute: DashboardBookingsRoute,
+  DashboardCalendarRoute: DashboardCalendarRoute,
   DashboardClientsRoute: DashboardClientsRoute,
   DashboardLeadsRoute: DashboardLeadsRoute,
   DashboardScanRoute: DashboardScanRoute,

@@ -1,6 +1,7 @@
 import React from "react";
 import { Column, Img, Row, Section, Text } from "@react-email/components";
 import { MONO } from "./_layout";
+import { lengthLabel } from "@/lib/salon";
 
 /** "Tuesday, June 10, 2026" -> { month: "Jun", day: "10", weekday: "Tue" }. */
 export function tileFromDateText(dateText?: string) {
@@ -46,7 +47,7 @@ export const Ticket = ({
   const day = dayNumber || parsed?.day;
   const weekday = weekdayShort || parsed?.weekday;
   const hasTile = !!(month && day);
-  const timeLine = [timeText, durationMinutes ? `${durationMinutes} min` : ""]
+  const timeLine = [timeText, durationMinutes ? lengthLabel(durationMinutes) : ""]
     .filter(Boolean)
     .join("  ·  ");
   const c = muted ? light : dark;

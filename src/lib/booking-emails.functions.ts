@@ -68,7 +68,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const { data: booking } = await supabase
       .from("bookings")
-      .select("id, user_id, service_id, class_session_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes")
+      .select("id, user_id, service_id, class_session_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes, visit_id")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!booking || !booking.customer_email) return { sent: false, reason: "not_found" };
@@ -89,7 +89,9 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       : { data: null };
 
     const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
-    const start = new Date(booking.starts_at);
+    const { loadVisitParts, partNames } = await import("@/lib/email/visit.server");
+    const visit = await loadVisitParts(supabase, booking);
+    const start = new Date(visit?.[0].starts_at ?? booking.starts_at);
     // Show the time in the business's own time zone (the server runs in UTC).
     const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
     const dateText = start.toLocaleDateString("en-US", {
@@ -112,7 +114,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
         businessName: profile?.business_name || "Skedjual",
         businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
         customerName: booking.customer_name,
-        serviceName: service?.name || (await className(supabase, booking.class_session_id)) || "your appointment",
+        serviceName: visit ? partNames(visit) : service?.name || (await className(supabase, booking.class_session_id)) || "your appointment",
         dateText,
         timeText,
         bookingCode: booking.booking_code,
@@ -126,7 +128,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       await supabase
         .from("bookings")
         .update({ reminder_sent_at: new Date().toISOString() })
-        .eq("id", booking.id);
+        .in("id", visit ? visit.map((p) => p.id) : [booking.id]);
     }
 
     return { sent: result.success, reason: result.success ? undefined : (result.reason ?? "send_failed") };
