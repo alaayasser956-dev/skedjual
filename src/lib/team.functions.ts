@@ -127,3 +127,13 @@ export const teamAcceptInvite = createServerFn({ method: "POST" })
     await supabaseAdmin.from("team_members").update({ invite_pending: false }).eq("member_id", invite.memberId);
     return { ok: true as const, email: invite.email };
   });
+
+/** A person who joined by resetting their password instead of opening the invitation. */
+export const teamMarkJoined = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("team_invites").delete().eq("member_id", context.userId);
+    await supabaseAdmin.from("team_members").update({ invite_pending: false }).eq("member_id", context.userId);
+    return { ok: true };
+  });
