@@ -165,9 +165,9 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
     const { data: accessibleBooking } = await context.supabase.from("bookings").select("id").eq("id", booking.id).maybeSingle();
     if (!accessibleBooking) return { sent: false, reason: "forbidden" };
     if (booking.user_id !== context.userId) {
-      const { data: member } = await context.supabase.from("team_members").select("owner_id, email, access, permissions, location_ids").eq("member_id", context.userId).maybeSingle();
-      const { canReceiveBookingEmail } = await import("./team-notification-policy");
-      if (!member || member.owner_id !== booking.user_id || !canReceiveBookingEmail({ ...member, permissions: member.permissions as { bookings?: boolean }, booking_emails_enabled: true }, booking.location_id)) return { sent: false, reason: "forbidden" };
+      const { data: member } = await context.supabase.from("team_members").select("owner_id, access, permissions").eq("member_id", context.userId).maybeSingle();
+      const { canManageBookings } = await import("./team-notification-policy");
+      if (!member || member.owner_id !== booking.user_id || !canManageBookings({ access: member.access, permissions: member.permissions as { bookings?: boolean } })) return { sent: false, reason: "forbidden" };
     }
     const { notifyBookingCancelled } = await import("@/lib/email/notify-cancellation.server");
     await notifyBookingCancelled(supabase, booking.id, "the business");

@@ -17,3 +17,10 @@ test("team emails respect assigned locations", () => {
   assert.equal(canReceiveBookingEmail(limited, "location-b"), false);
   assert.equal(canReceiveBookingEmail(limited, null), false);
 });
+test("someone who sees only their own bookings is emailed about those only", () => {
+  const own = { ...member, access: "custom", permissions: { bookings: true }, own_bookings_only: true, employee_id: "me" };
+  assert.equal(canReceiveBookingEmail(own, null, "me"), true);
+  assert.equal(canReceiveBookingEmail(own, null, "someone-else"), false);
+  assert.equal(canReceiveBookingEmail(own, null, null), false);
+  assert.equal(canReceiveBookingEmail({ ...own, employee_id: null }, null, null), false);
+});

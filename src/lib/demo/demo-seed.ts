@@ -1,4 +1,5 @@
 import { DEMO_EMAIL, DEMO_SLUG, DEMO_USER_ID } from "./demo-mode";
+import { ROLE_ACCESS } from "../team-access";
 
 export type Row = Record<string, any>;
 export type DemoDb = Record<string, Row[]>;
@@ -150,7 +151,16 @@ export function createDemoDb(now = new Date()): DemoDb {
       stripe_subscription_id: null, current_period_end: iso(new Date(now.getTime() + 30 * 86400000)), created_at: created, updated_at: created,
     }],
     user_roles: [],
-    team_members: [],
+    team_members: [
+      {
+        id: uid("80000000", 1), owner_id: DEMO_USER_ID, member_id: uid("81000000", 1), email: nour.email, full_name: nour.name, employee_id: nour.id,
+        ...ROLE_ACCESS.staff, location_ids: [], booking_emails_enabled: false, invite_pending: false, created_at: created, updated_at: created,
+      },
+      {
+        id: uid("80000000", 2), owner_id: DEMO_USER_ID, member_id: uid("81000000", 2), email: "mona@example.com", full_name: "Mona Fathy", employee_id: null,
+        ...ROLE_ACCESS.front_desk, location_ids: [locZam], booking_emails_enabled: true, invite_pending: true, created_at: created, updated_at: created,
+      },
+    ],
     locations, service_categories, services, employees, imported_clients, bookings,
   };
 }

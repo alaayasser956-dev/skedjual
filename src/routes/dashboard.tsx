@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Navigate, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Calendar, CalendarDays, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, Percent, Plus, ScanLine, Settings, Settings2, Shield, SlidersHorizontal, Ticket, Users, X } from "lucide-react";
+import { Calendar, CalendarDays, ChevronRight, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, Percent, Plus, ScanLine, Settings, Settings2, Shield, SlidersHorizontal, Ticket, Users, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { findPage } from "@/lib/team-access";
@@ -53,8 +53,8 @@ function DashboardLayout() {
     return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
   }, [user, refreshProfile]);
 
-  // Instructor logins only ever see the Studios pages.
-  const offStudioPath = !!instructor && !location.pathname.startsWith("/dashboard/studio");
+  // Instructor logins only ever see the Studios pages and their own account.
+  const offStudioPath = !!instructor && !["/dashboard/studio", "/dashboard/account"].some((p) => location.pathname.startsWith(p));
   useEffect(() => {
     if (offStudioPath) void navigate({ to: "/dashboard/studio", replace: true });
   }, [offStudioPath, navigate]);
@@ -126,7 +126,8 @@ function DashboardLayout() {
     </Link>
   );
 
-  const currentLabel = navItems.find((i) => (i.exact ? location.pathname === i.to : location.pathname.startsWith(i.to)))?.label ?? "Dashboard";
+  const currentLabel = navItems.find((i) => (i.exact ? location.pathname === i.to : location.pathname.startsWith(i.to)))?.label
+    ?? (location.pathname.startsWith("/dashboard/account") ? "Your account" : "Dashboard");
 
   const NavLinks = ({ onNav }: { onNav?: () => void }) => (
     <nav className="space-y-1.5">
@@ -161,7 +162,7 @@ function DashboardLayout() {
               </span>
             </Link>
 
-            <div className="mt-4 mb-2 rounded-xl border border-sidebar-border bg-sidebar-accent/55 p-3 flex items-center gap-3">
+            <Link to="/dashboard/account" aria-label="Your account" className="mt-4 mb-2 rounded-xl border border-sidebar-border bg-sidebar-accent/55 p-3 flex items-center gap-3 transition-colors hover:bg-sidebar-accent">
               {profile?.logo_url ? (
                 <img src={profile.logo_url} alt={businessName} className="h-10 w-10 rounded-lg object-cover bg-secondary" />
               ) : (
@@ -173,7 +174,8 @@ function DashboardLayout() {
                 <p className="text-sm font-semibold truncate">{businessName}</p>
                 <p className="text-[11px] text-muted-foreground truncate">{user?.email}</p>
               </div>
-            </div>
+              <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
+            </Link>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto px-3 xl:px-4 py-2">
@@ -244,7 +246,7 @@ function DashboardLayout() {
                 </button>
               </div>
 
-              <div className="glass rounded-xl p-3 flex items-center gap-3 mb-3">
+              <Link to="/dashboard/account" aria-label="Your account" onClick={() => setMobileOpen(false)} className="glass rounded-xl p-3 flex items-center gap-3 mb-3">
                 {profile?.logo_url ? (
                   <img src={profile.logo_url} alt={businessName} className="h-10 w-10 rounded-lg object-cover" />
                 ) : (
@@ -256,7 +258,8 @@ function DashboardLayout() {
                   <p className="text-sm font-semibold truncate">{businessName}</p>
                   <p className="text-[11px] text-muted-foreground truncate">{user?.email}</p>
                 </div>
-              </div>
+                <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
 
               <div className="flex-1 overflow-y-auto">
                 <NavLinks onNav={() => setMobileOpen(false)} />
