@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { accountName, isBusiness } from "@/lib/admin-accounts";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,7 @@ function AllBookingsPage() {
   useEffect(() => {
     (async () => {
       const [{ data: profs }, { data: bs }, { data: cls }] = await Promise.all([
-        supabase.from("profiles").select("id, business_name, email"),
+        supabase.rpc("admin_account_summary"),
         fetchAllRows((from, to) =>
           supabase
             .from("bookings")
@@ -56,7 +57,8 @@ function AllBookingsPage() {
         ),
         fetchAllRows((from, to) => supabase.from("imported_clients").select("id, client_code").order("id").range(from, to)),
       ]);
-      setAccounts((profs ?? []).map((p) => ({ id: p.id, name: p.business_name || p.email, email: p.email })));
+      // Team logins belong to a business and have no bookings of their own.
+      setAccounts((profs ?? []).filter(isBusiness).map((p) => ({ id: p.id, name: accountName(p), email: p.email })));
       setBookings(bs ?? []);
       setClientCodes(new Map(((cls ?? []) as unknown as { id: string; client_code: string | null }[]).filter((c) => c.client_code).map((c) => [c.id, c.client_code as string])));
       setLoading(false);
