@@ -36,7 +36,7 @@ const digits = (v: string | null) => (v ?? "").replace(/\D/g, "");
 
 /** Add a booking by hand. Mount it fresh for each opening. */
 export function BookingForm({ services, locations, onClose, onCreated }: Props) {
-  const { user, businessId } = useAuth();
+  const { user, businessId, allowedLocationIds, ownStaffId } = useAuth();
   const bizId = businessId ?? user?.id ?? "";
   const [clients, setClients] = useState<ClientLite[]>([]);
   const [employees, setEmployees] = useState<StaffLite[]>([]);
@@ -45,7 +45,9 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [serviceId, setServiceId] = useState("");
-  const [staffId, setStaffId] = useState("");
+  // Someone who only sees their own bookings adds them for themselves.
+  const [staffId, setStaffId] = useState(ownStaffId ?? "");
+  const [locationId, setLocationId] = useState(allowedLocationIds?.[0] ?? "");
   const [date, setDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [time, setTime] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
@@ -76,11 +78,14 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
 
   const service = services.find((s) => s.id === serviceId);
   const serviceStaff = (service?.staff_members ?? []).filter((m) => m.is_active !== false);
-  const staffOptions = serviceStaff.length > 0 ? serviceStaff : employees.filter((e) => e.is_active !== false);
+  const staffOptions = (serviceStaff.length > 0 && !ownStaffId ? serviceStaff : employees.filter((e) => e.is_active !== false))
+    .filter((m) => !ownStaffId || m.id === ownStaffId);
+  // A branch account's booking needs a branch, or they could not see it afterwards.
+  const askLocation = !!allowedLocationIds && !service?.location_id;
   const pickService = (id: string) => {
     const next = services.find((s) => s.id === id);
     setServiceId(next ? id : "");
-    setStaffId("");
+    setStaffId(ownStaffId ?? "");
     if (next) setDuration(String(next.duration_minutes));
   };
   // Grouped by location when there is more than one, so same-named services can be told apart.
@@ -100,11 +105,17 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
     if (email.trim()) return { id: null };
     const d = digits(phone);
     const byPhone = d.length >= 7;
-    const { data: found, error: findError } = await supabase.from("imported_clients").select("id").eq("user_id", bizId)
-      .eq(byPhone ? "phone_digits" : "name_key", byPhone ? d : name.trim().toLowerCase())
-      .order("created_at").limit(1);
-    if (findError) return { id: null, error: findError.message };
-    if (found?.[0]) return { id: found[0].id };
+    if (byPhone) {
+      // Looks through every client of the business, including ones this account can't open, so nobody is added twice.
+      const { data: match, error: matchError } = await supabase.rpc("find_client_by_phone", { p_owner: bizId, p_phone: phone });
+      if (matchError) return { id: null, error: matchError.message };
+      if (match) return { id: match };
+    } else {
+      const { data: found, error: findError } = await supabase.from("imported_clients").select("id").eq("user_id", bizId)
+        .eq("name_key", name.trim().toLowerCase()).order("created_at").limit(1);
+      if (findError) return { id: null, error: findError.message };
+      if (found?.[0]) return { id: found[0].id };
+    }
     const { data: added, error } = await supabase.from("imported_clients")
       .insert({ user_id: bizId, name: name.trim(), email: null, phone: phone.trim() || null }).select("id").single();
     return error ? { id: null, error: error.message } : { id: added.id };
@@ -115,6 +126,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
     if (!user || saving) return;
     if (!client && !name.trim()) return toast.error("Add the client's name");
     if (!date || !time) return toast.error("Pick a date and time");
+    if (ownStaffId && !staffOptions.some((m) => m.id === ownStaffId)) return toast.error("Your account isn't linked to an employee yet. Ask the business owner to link it.");
     setSaving(true);
     const fail = (message: string) => { setSaving(false); toast.error(message); };
     let imageUrl: string | null = null;
@@ -141,7 +153,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
       image_url: imageUrl,
       staff_id: staff?.id ?? null,
       staff_name: staff?.name ?? null,
-      location_id: service?.location_id ?? null,
+      location_id: service?.location_id ?? (askLocation ? locationId || null : null),
     }).select("id").single();
     if (error) return fail(error.message);
     if (added && !isDemoDashboard()) {
@@ -211,11 +223,20 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
               </Select>
             </div>
 
+            {askLocation && locations.length > 1 && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Location</legend>
+                <div className="flex flex-wrap gap-2">
+                  {locations.map((l) => <Chip key={l.id} selected={locationId === l.id} onClick={() => setLocationId(l.id)}><span className="truncate">{l.name}</span></Chip>)}
+                </div>
+              </fieldset>
+            )}
+
             {staffOptions.length > 0 && (
               <fieldset className="space-y-2">
                 <legend className="text-sm font-medium">With</legend>
                 <div className="flex flex-wrap gap-2">
-                  <Chip selected={!staffId} onClick={() => setStaffId("")}>Anyone</Chip>
+                  {!ownStaffId && <Chip selected={!staffId} onClick={() => setStaffId("")}>Anyone</Chip>}
                   {staffOptions.map((m) => <Chip key={m.id} selected={staffId === m.id} onClick={() => setStaffId(m.id)}><span className="truncate">{m.name}</span></Chip>)}
                 </div>
               </fieldset>

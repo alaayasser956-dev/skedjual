@@ -22,7 +22,10 @@ export const Route = createFileRoute("/dashboard/services")({
 });
 
 function ServicesPage() {
-  const { user, profile, businessId } = useAuth();
+  const { user, profile, businessId, allowedLocationIds } = useAuth();
+  // A branch account runs its own branch: it can't add or delete branches, or change what others share.
+  const canEditCategory = (c: ServiceCategory) =>
+    !allowedLocationIds || (c.location_ids.length > 0 && c.location_ids.every((id) => allowedLocationIds.includes(id)));
   const bizId = businessId ?? user?.id ?? "";
   const multiLocation = profile?.features?.multi_location_enabled !== false;
   const currency = profile?.currency ?? "USD";
@@ -61,7 +64,7 @@ function ServicesPage() {
       fetchEmployees(bizId),
     ]);
     setEmployees(emps);
-    setServices(((svc ?? []) as unknown as Service[]).map((s) => ({
+    setServices(((svc ?? []) as unknown as Service[]).filter((s) => !allowedLocationIds || s.location_id).map((s) => ({
       ...s,
       staff_members: Array.isArray(s.staff_members) ? s.staff_members : [],
     })));
@@ -349,7 +352,7 @@ function ServicesPage() {
           <p className="text-sm text-muted-foreground mt-1">What clients can book, and where.</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          {(multiLocation || locations.length === 0) && (
+          {!allowedLocationIds && (multiLocation || locations.length === 0) && (
             <Button variant="outline" onClick={openNewLocation} className="rounded-xl">
               <MapPin className="h-4 w-4 mr-1" /> New location
             </Button>
@@ -368,7 +371,7 @@ function ServicesPage() {
           <p className="text-sm text-muted-foreground mt-1">Add your first service. If you have a branch address, add it as a location.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Button onClick={() => openNew()} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add service</Button>
-            <Button variant="outline" onClick={openNewLocation} className="rounded-xl"><MapPin className="h-4 w-4 mr-1" /> Add location</Button>
+            {!allowedLocationIds && <Button variant="outline" onClick={openNewLocation} className="rounded-xl"><MapPin className="h-4 w-4 mr-1" /> Add location</Button>}
           </div>
         </div>
       ) : (
@@ -396,7 +399,7 @@ function ServicesPage() {
                     <ActionsMenu label={`More actions for ${l.name}`}>
                       <DropdownMenuItem onSelect={() => openNewCategory(l.id)}><Plus className="mr-2 h-4 w-4" /> Add category</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => openEditLocation(l)}><Pencil className="mr-2 h-4 w-4" /> Edit location</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => void removeLocation(l)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete location</DropdownMenuItem>
+                      {!allowedLocationIds && <DropdownMenuItem onSelect={() => void removeLocation(l)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete location</DropdownMenuItem>}
                     </ActionsMenu>
                   </div>
                 </div>
@@ -408,7 +411,7 @@ function ServicesPage() {
                     return (
                       <div
                         key={c.id}
-                        draggable
+                        draggable={!allowedLocationIds}
                         onDragStart={(e) => { setDragCat({ locId: l.id, catId: c.id }); e.dataTransfer.effectAllowed = "move"; }}
                         onDragOver={(e) => { if (dragCat?.locId === l.id) e.preventDefault(); }}
                         onDrop={(e) => { e.preventDefault(); if (dragCat?.locId === l.id) void reorderCategories(l.id, dragCat.catId, c.id); setDragCat(null); }}
@@ -416,7 +419,7 @@ function ServicesPage() {
                         className={`rounded-xl border border-border ${dragCat?.catId === c.id && dragCat.locId === l.id ? "opacity-50" : ""}`}
                       >
                         <div className="flex items-center justify-between gap-2 px-3 py-2">
-                          <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground cursor-grab" aria-label="Drag to reorder" />
+                          {!allowedLocationIds && <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground cursor-grab" aria-label="Drag to reorder" />}
                           <button type="button" onClick={() => toggleCat(key)} className="flex items-center gap-2 min-w-0 flex-1 text-left">
                             {isOpen ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
                             <span className="min-w-0">
@@ -431,8 +434,8 @@ function ServicesPage() {
                             </Button>
                             <ActionsMenu label={`More actions for ${c.name}`}>
                               <DropdownMenuItem onSelect={() => openCategoryTeam(c)}><Users className="mr-2 h-4 w-4" /> Assign employees</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => openEditCategory(c)}><Pencil className="mr-2 h-4 w-4" /> Edit category</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => void removeCategory(c, l.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete category</DropdownMenuItem>
+                              {canEditCategory(c) && <DropdownMenuItem onSelect={() => openEditCategory(c)}><Pencil className="mr-2 h-4 w-4" /> Edit category</DropdownMenuItem>}
+                              {canEditCategory(c) && <DropdownMenuItem onSelect={() => void removeCategory(c, l.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete category</DropdownMenuItem>}
                             </ActionsMenu>
                           </div>
                         </div>

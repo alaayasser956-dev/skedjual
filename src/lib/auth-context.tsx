@@ -2,6 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/data-client";
 import { resolveTier, type TierKey } from "@/lib/tiers";
+import { resolveLocationIds, resolveOwnStaffId, resolvePermissions, type TeamPermissions } from "@/lib/team-access";
+
+export type { TeamPermissions };
 
 interface SubscriptionInfo {
   tier: TierKey;
@@ -69,15 +72,6 @@ export interface InstructorAccount {
 }
 
 
-export interface TeamPermissions {
-  overview?: boolean;
-  bookings?: boolean;
-  clients?: boolean;
-  services?: boolean;
-  scan?: boolean;
-  settings?: boolean;
-}
-
 export interface TeamMembership {
   id: string;
   owner_id: string;
@@ -88,11 +82,10 @@ export interface TeamMembership {
   permissions: TeamPermissions;
   location_ids: string[];
   booking_emails_enabled?: boolean;
+  employee_id?: string | null;
+  own_bookings_only?: boolean;
+  invite_pending?: boolean;
 }
-
-export const ALL_TEAM_PERMISSIONS: TeamPermissions = {
-  overview: true, bookings: true, clients: true, services: true, scan: true, settings: true,
-};
 
 interface AuthCtx {
   user: User | null;
@@ -110,6 +103,8 @@ interface AuthCtx {
   isStudio: boolean;
   permissions: TeamPermissions;
   allowedLocationIds: string[] | null;
+  /** The employee whose bookings are the only ones this login sees ("none" when not linked), or null. */
+  ownStaffId: string | null;
   refreshSubscription: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -157,11 +152,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Resolve which business this session belongs to, then load that business's profile. */
   const loadMembershipAndProfile = async (uid: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("team_members")
-      .select("id, owner_id, member_id, email, full_name, access, permissions, location_ids")
+      .select("id, owner_id, member_id, email, full_name, access, permissions, location_ids, employee_id, own_bookings_only")
       .eq("member_id", uid)
       .maybeSingle();
+    // Without an answer we can't tell a team account from an owner, so keep what we had and try again.
+    if (error) {
+      console.error("Could not load account access", error.code);
+      return;
+    }
     const m = (data ?? null) as unknown as TeamMembership | null;
     setMembership(m);
     let instr: InstructorAccount | null = null;
@@ -235,23 +235,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const isStudio = profile?.business_module === "studios";
-  const permissions: TeamPermissions =
-    instructor
-      ? { overview: false, bookings: false, clients: false, services: false, scan: false, settings: false }
-      : !membership || membership.access === "full"
-      ? ALL_TEAM_PERMISSIONS
-      : { ...(membership.permissions ?? {}), settings: false };
-
-  const allowedLocationIds =
-    membership && membership.access === "custom" && (membership.location_ids?.length ?? 0) > 0
-      ? membership.location_ids
-      : null;
+  const permissions = resolvePermissions(membership, !!instructor);
+  const allowedLocationIds = resolveLocationIds(membership);
+  const ownStaffId = resolveOwnStaffId(membership);
 
   return (
     <Ctx.Provider
       value={{
         user, session, loading, subscription, profile, isAdmin,
-        businessId, membership, instructor, isStudio, permissions, allowedLocationIds,
+        businessId, membership, instructor, isStudio, permissions, allowedLocationIds, ownStaffId,
         refreshSubscription, refreshProfile, signOut,
       }}
     >

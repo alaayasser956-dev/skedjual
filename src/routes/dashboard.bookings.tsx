@@ -525,6 +525,7 @@ function EditBookingDialog({ booking, services, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { ownStaffId } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -560,7 +561,9 @@ function EditBookingDialog({ booking, services, onClose, onSaved }: {
     e.preventDefault();
     if (!booking) return;
     if (!date || !time) return toast.error("Pick a date and time");
-    const staff = staffList.find((m) => m.id === staffId) ?? null;
+    const staff = ownStaffId
+      ? { id: ownStaffId, name: booking.staff_name }
+      : staffList.find((m) => m.id === staffId) ?? null;
     setSaving(true);
     const newStart = new Date(`${date}T${time}`).toISOString();
     const moved = new Date(booking.starts_at).getTime() !== new Date(newStart).getTime();
@@ -605,7 +608,7 @@ function EditBookingDialog({ booking, services, onClose, onSaved }: {
             <div className="space-y-2"><Label>Phone</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-xl" /></div>
             <div className="space-y-2">
               <Label>Service</Label>
-              <Select value={serviceId} onValueChange={(v) => { if (!v) return; setServiceId(v); setStaffId("none"); const s = services.find((x) => x.id === v); if (s) setDuration(String(s.duration_minutes)); }}>
+              <Select value={serviceId} onValueChange={(v) => { if (!v) return; setServiceId(v); setStaffId(ownStaffId ?? "none"); const s = services.find((x) => x.id === v); if (s) setDuration(String(s.duration_minutes)); }}>
                 <SelectTrigger className="rounded-xl"><SelectValue placeholder="Service" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No service</SelectItem>
@@ -613,7 +616,8 @@ function EditBookingDialog({ booking, services, onClose, onSaved }: {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            {/* Someone who only sees their own bookings can't hand one to a colleague. */}
+            <div className={`space-y-2 ${ownStaffId ? "hidden" : ""}`}>
               <Label>Employee (optional)</Label>
               <Select value={staffId} onValueChange={(v) => v && setStaffId(v)}>
                 <SelectTrigger className="rounded-xl"><SelectValue placeholder="Employee" /></SelectTrigger>

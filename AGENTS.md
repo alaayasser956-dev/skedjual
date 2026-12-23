@@ -32,3 +32,6 @@
 
 - The dashboard opens on Today (next client, bookings to confirm, today's appointments) with totals below; Bookings lists through `listBookings` in `src/lib/booking-list.ts`, shows one main action per booking with the rest in a menu, and asks before cancelling, because cancelling emails the client.
 - A manual booking may have no email: store `customer_email` as an empty string and set `client_ref` before inserting (`findClient` in `src/components/BookingForm.tsx`), because the database trigger would otherwise match every blank email to one client. Never send to or group by a blank email.
+
+- Team limits (sections, locations, own bookings only) live in the database: policies go through `team_section_owner`, `team_booking_in_scope` and `team_location_ids`, and `src/lib/team-access.ts` keeps menus and pages in step. A new table or function holding business data must use them, never `is_business_member` alone, and `src/lib/team-access.test.sql` must cover it, because a hidden menu item is not a limit.
+- Check-in goes through the `check_in_booking` database function, because someone with only Scan QR must not be able to read bookings.
