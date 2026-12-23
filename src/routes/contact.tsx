@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { sharePreview } from "@/lib/share-preview";
 import { useState } from "react";
 import { toast } from "sonner";
 import { LandingHeader } from "@/components/LandingHeader";
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/contact")({
       { property: "og:title", content: "Contact — Skedjual" },
       { property: "og:description", content: "Get in touch with the Skedjual team." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      ...sharePreview,
     ],
     links: [{ rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" }],
   }),

@@ -329,7 +329,7 @@ function DemoBanner() {
       </span>
       <span className="flex items-center gap-2">
         <Button size="sm" variant="outline" onClick={() => { resetDemoDb(); window.location.reload(); }}>Reset sample data</Button>
-        <Button size="sm" asChild><Link to="/signup" reloadDocument>Get started</Link></Button>
+        <Button size="sm" asChild><Link to="/signup" reloadDocument>Request access</Link></Button>
       </span>
     </div>
   );
