@@ -35,3 +35,5 @@
 
 - Team limits (sections, locations, own bookings only) live in the database: policies go through `team_section_owner`, `team_booking_in_scope` and `team_location_ids`, and `src/lib/team-access.ts` keeps menus and pages in step. A new table or function holding business data must use them, never `is_business_member` alone, and `src/lib/team-access.test.sql` must cover it, because a hidden menu item is not a limit.
 - Check-in goes through the `check_in_booking` database function, because someone with only Scan QR must not be able to read bookings.
+- One People list (`src/components/people`) covers who takes bookings (`employees`) and who signs in (`team_members`), joined by `team_members.employee_id`. Roles are presets in `src/lib/team-access.ts` over the stored access fields, never a stored role, so the database has one source of truth.
+- Owners never type or see a team member's password: invitations and password links go through `issueTeamLink`, which stores only a hash and keeps one link per person. Call server actions through `callServer`, because a refusal comes back as a `Response` value and would otherwise look like success.
