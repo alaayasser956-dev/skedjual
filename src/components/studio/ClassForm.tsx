@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/data-client";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +30,9 @@ export function ClassForm({
   classTypes: string[];
   onSaved: () => void;
 }) {
+  const { allowedLocationIds } = useAuth();
+  // A branch account can only plan classes at its own branch.
+  const firstLocation = allowedLocationIds?.[0] ?? NONE;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [classType, setClassType] = useState("");
@@ -56,12 +60,12 @@ export function ClassForm({
       setLocationId(editing.location_id ?? NONE); setDate(format(d, "yyyy-MM-dd")); setTime(format(d, "HH:mm"));
       setDuration(String(editing.duration_minutes)); setCapacity(String(editing.capacity)); setPrice(String(editing.price_cents / 100));
     } else {
-      setName(""); setDescription(""); setClassType(""); setKind("group"); setInstructorId(NONE); setRoomId(NONE); setLocationId(NONE);
+      setName(""); setDescription(""); setClassType(""); setKind("group"); setInstructorId(NONE); setRoomId(NONE); setLocationId(firstLocation);
       setDate(format(defaultDate, "yyyy-MM-dd")); setTime("09:00"); setDuration("60"); setCapacity("8"); setPrice("0");
       setWeekdays([defaultDate.getDay()]); setUntil(format(new Date(defaultDate.getTime() + 28 * 86400000), "yyyy-MM-dd"));
     }
     setRepeat(false); setScope("one");
-  }, [open, editing, defaultDate]);
+  }, [open, editing, defaultDate, firstLocation]);
 
   const room = rooms.find((r) => r.id === roomId);
 
@@ -170,7 +174,7 @@ export function ClassForm({
                 <Select value={locationId} onValueChange={setLocationId}>
                   <SelectTrigger className="rounded-xl" aria-label="Location"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>No specific location</SelectItem>
+                    {!allowedLocationIds && <SelectItem value={NONE}>No specific location</SelectItem>}
                     {locations.map((l) => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
                   </SelectContent>
                 </Select>

@@ -27,7 +27,6 @@ interface ScannedBooking {
   customer_email: string;
   starts_at: string;
   duration_minutes: number;
-  status: string;
   booking_code: string | null;
 }
 
@@ -103,38 +102,17 @@ function ScanPage() {
     setProcessing(true);
     await stopScanner();
 
-    const { data: booking, error } = await supabase
-      .from("bookings")
-      .select("id, customer_name, customer_email, starts_at, duration_minutes, status, booking_code, confirmation_token")
-      .eq("id", parsed.bookingId)
-      .maybeSingle();
-
+    // The database checks the code and the person's access, so someone who only scans can't read other bookings.
+    const { data, error } = await supabase.rpc("check_in_booking", { p_booking_id: parsed.bookingId, p_token: parsed.token });
+    const booking = data?.[0];
     if (error || !booking) {
-      toast.error("Booking not found");
+      toast.error(error?.message ?? "Booking not found");
       setProcessing(false);
       return;
     }
-    if (booking.confirmation_token !== parsed.token) {
-      toast.error("Invalid QR code");
-      setProcessing(false);
-      return;
-    }
+    if (!booking.already_completed) sendReview({ data: { bookingId: booking.id } }).catch(() => { /* silent */ });
 
-    if (booking.status !== "completed") {
-      const { data: updated, error: upErr } = await supabase
-        .from("bookings")
-        .update({ status: "completed" })
-        .eq("id", booking.id)
-        .select("id");
-      if (upErr || !updated?.length) {
-        toast.error(upErr?.message ?? "Couldn't mark this booking as completed.");
-        setProcessing(false);
-        return;
-      }
-      sendReview({ data: { bookingId: booking.id } }).catch(() => { /* silent */ });
-    }
-
-    setResult({ ...booking, status: "completed" } as ScannedBooking);
+    setResult(booking);
     toast.success("Booking marked as completed");
     setAnimatingCheck(true);
     setProcessing(false);

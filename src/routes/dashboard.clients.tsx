@@ -1345,7 +1345,8 @@ function ClientFormDialog({
         .update({ name: n, email: em || null, phone: ph || null })
         .eq("id", editing.id);
       setSaving(false);
-      if (error) return toast.error(error.message);
+      // Someone with limited access can clash with a client they aren't able to see.
+      if (error) return toast.error(error.code === "23505" ? "Another client of this business already uses this email or client ID." : error.message);
       toast.success("Client updated");
     } else {
       let clientCode: string | null = null;
@@ -1363,7 +1364,8 @@ function ClientFormDialog({
         ...(clientCode ? { client_code: clientCode } : {}),
       });
       setSaving(false);
-      if (error) return toast.error(error.message);
+      // Someone with limited access can clash with a client they aren't able to see.
+      if (error) return toast.error(error.code === "23505" ? "Another client of this business already uses this email or client ID." : error.message);
       toast.success("Client added");
     }
     onOpenChange(false);

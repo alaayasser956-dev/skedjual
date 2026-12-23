@@ -274,6 +274,19 @@ function rpc(name: string, args: Row): Result {
       const from = Date.parse(args.p_from), to = Date.parse(args.p_to);
       return ok(db.bookings.filter((b) => live(b) && b.service_id === args.p_service_id && Date.parse(b.starts_at) >= from && Date.parse(b.starts_at) < to).length);
     }
+    case "find_client_by_phone": {
+      const phone = digits(args.p_phone);
+      return ok((phone.length >= 7 && db.imported_clients.find((c) => c.phone_digits === phone)?.id) || null);
+    }
+    case "check_in_booking": {
+      const b = db.bookings.find((x) => x.id === args.p_booking_id);
+      if (!b) return fail("Booking not found");
+      if (b.confirmation_token !== args.p_token) return fail("Invalid QR code");
+      const already_completed = b.status === "completed";
+      b.status = "completed";
+      writeDb(db);
+      return ok([{ id: b.id, customer_name: b.customer_name, customer_email: b.customer_email, starts_at: b.starts_at, duration_minutes: b.duration_minutes, booking_code: b.booking_code, already_completed }]);
+    }
     default: return ok(null);
   }
 }

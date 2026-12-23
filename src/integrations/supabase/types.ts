@@ -1109,16 +1109,27 @@ export type Database = {
         }
         Relationships: []
       }
+      team_invites: {
+        Row: { created_at: string; expires_at: string; member_id: string; token_hash: string }
+        ComputedFields: never
+        Insert: { created_at?: string; expires_at: string; member_id: string; token_hash: string }
+        Update: { created_at?: string; expires_at?: string; member_id?: string; token_hash?: string }
+        Relationships: []
+      }
       team_members: {
         Row: {
           access: string
           booking_emails_enabled: boolean
           created_at: string
           email: string
+          employee_id: string | null
           full_name: string | null
           id: string
+          invite_pending: boolean
+          invited_at: string | null
           location_ids: string[]
           member_id: string
+          own_bookings_only: boolean
           owner_id: string
           permissions: NonNullable<Json>
           updated_at: string
@@ -1130,7 +1141,11 @@ export type Database = {
           created_at?: string
           email: string
           full_name?: string | null
+          employee_id?: string | null
           id?: string
+          invite_pending?: boolean
+          invited_at?: string | null
+          own_bookings_only?: boolean
           location_ids?: string[]
           member_id: string
           owner_id: string
@@ -1143,7 +1158,11 @@ export type Database = {
           created_at?: string
           email?: string
           full_name?: string | null
+          employee_id?: string | null
           id?: string
+          invite_pending?: boolean
+          invited_at?: string | null
+          own_bookings_only?: boolean
           location_ids?: string[]
           member_id?: string
           owner_id?: string
@@ -1408,6 +1427,19 @@ export type Database = {
         Args: { p_business_id: string }
         Returns: string
       }
+      check_in_booking: {
+        Args: { p_booking_id: string; p_token: string }
+        Returns: {
+          already_completed: boolean
+          booking_code: string
+          customer_email: string
+          customer_name: string
+          duration_minutes: number
+          id: string
+          starts_at: string
+        }[]
+      }
+      find_client_by_phone: { Args: { p_owner: string; p_phone: string }; Returns: string }
       get_busy_blocks: {
         Args: { p_business_id: string; p_from: string; p_to: string }
         Returns: {

@@ -1,8 +1,9 @@
-import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Calendar, CalendarDays, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, Percent, Plus, ScanLine, Settings, Settings2, Shield, SlidersHorizontal, Ticket, Users, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
+import { findPage } from "@/lib/team-access";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardLayout() {
   const navigate = useNavigate();
-  const { user, profile, isAdmin, loading, signOut, refreshProfile, permissions, instructor, isStudio, membership } = useAuth();
+  const { user, profile, isAdmin, loading, signOut, refreshProfile, permissions, instructor, isStudio, membership, businessId, allowedLocationIds, ownStaffId } = useAuth();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const businessName = profile?.business_name || user?.email?.split("@")[0] || "Your business";
@@ -84,6 +85,8 @@ function DashboardLayout() {
   }
 
   const features = profile?.features ?? {};
+  // Classes are bookings, so the Studio pages follow the Bookings section.
+  const studioStaff = isStudio && (!!instructor || (permissions.bookings === true && ownStaffId === null));
   const baseItems = [
     { to: "/dashboard" as const, label: "Today", icon: LayoutDashboard, exact: true, show: permissions.overview !== false },
     { to: "/dashboard/bookings" as const, label: "Bookings", icon: Calendar, exact: false, show: features.bookings_enabled !== false && permissions.bookings !== false },
@@ -94,13 +97,20 @@ function DashboardLayout() {
     { to: "/dashboard/settings" as const, label: "Settings", icon: Settings, exact: false, show: permissions.settings !== false },
   ];
   const studioItems = [
-    { to: "/dashboard/studio" as const, label: "Studio", icon: Dumbbell, exact: true, show: isStudio },
-    { to: "/dashboard/studio/classes" as const, label: "Classes", icon: CalendarDays, exact: false, show: isStudio },
-    { to: "/dashboard/studio/packages" as const, label: "Packages", icon: Ticket, exact: false, show: isStudio && !instructor },
-    { to: "/dashboard/studio/commissions" as const, label: "Commissions", icon: Percent, exact: false, show: isStudio },
+    { to: "/dashboard/studio" as const, label: "Studio", icon: Dumbbell, exact: true, show: studioStaff },
+    { to: "/dashboard/studio/classes" as const, label: "Classes", icon: CalendarDays, exact: false, show: studioStaff },
+    { to: "/dashboard/studio/packages" as const, label: "Packages", icon: Ticket, exact: false, show: studioStaff && !instructor },
+    { to: "/dashboard/studio/commissions" as const, label: "Commissions", icon: Percent, exact: false, show: studioStaff && !allowedLocationIds },
     { to: "/dashboard/studio/setup" as const, label: "Studio setup", icon: SlidersHorizontal, exact: false, show: isStudio && !instructor && permissions.settings !== false },
   ];
-  const navItems = (instructor ? studioItems : [...baseItems.slice(0, 1), ...studioItems, ...baseItems.slice(1)]).filter((i) => i.show);
+  const pages = instructor ? studioItems : [...baseItems.slice(0, 1), ...studioItems, ...baseItems.slice(1)];
+  const navItems = pages.filter((i) => i.show);
+  // A page that is not in the menu can't be opened by its address either.
+  const page = findPage(pages, location.pathname);
+  const blocked = !!businessId && !!profile && !!page && !page.show;
+  const firstPage = navItems[0]?.to;
+  // Signing in lands on Today; someone without it starts on their first page instead.
+  const sendToFirst = blocked && page.to === "/dashboard" && !!firstPage;
 
 
 
@@ -270,10 +280,24 @@ function DashboardLayout() {
           <div className="mx-auto w-full max-w-[1600px]">
             {inDemo && <DemoBanner />}
             <AdminReturnBanner email={user?.email} />
-            {offStudioPath ? null : <Outlet />}
+            {offStudioPath ? null
+              : sendToFirst ? <Navigate to={firstPage} replace />
+              : !businessId ? <p className="py-20 text-center text-sm text-muted-foreground">Loading…</p>
+              : blocked ? <NoAccess to={firstPage} label={navItems[0]?.label} />
+              : <Outlet />}
           </div>
         </main>
       </div>
+    </div>
+  );
+}
+
+function NoAccess({ to, label }: { to?: string; label?: string }) {
+  return (
+    <div className="mx-auto max-w-md py-20 text-center">
+      <h1 className="text-xl font-semibold tracking-tight">You don't have access to this page</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Ask the business owner if you need it.</p>
+      {to && <Button asChild variant="outline" className="mt-6 rounded-xl"><Link to={to}>Go to {label}</Link></Button>}
     </div>
   );
 }
