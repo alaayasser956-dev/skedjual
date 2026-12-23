@@ -15,9 +15,7 @@ import { BookingTemplatePicker } from "@/components/booking/BookingTemplatePicke
 import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
 
 import { toast } from "sonner";
-import { TeamAccounts } from "@/components/TeamAccounts";
-import { ChangePassword } from "@/components/ChangePassword";
-import { EmployeesManager } from "@/components/EmployeesManager";
+import { PeopleManager } from "@/components/people/PeopleManager";
 
 /** Every time zone the browser knows, with the business's current one always included. */
 function timeZoneOptions(current: string): string[] {
@@ -51,7 +49,7 @@ const SETTINGS_TABS = [
   { id: "business", label: "Business" },
   { id: "bookings", label: "Bookings" },
   { id: "appearance", label: "Appearance" },
-  { id: "team", label: "Team & access" },
+  { id: "team", label: "People" },
 ] as const;
 
 export const Route = createFileRoute("/dashboard/settings")({
@@ -235,7 +233,7 @@ function SettingsPage() {
     <div className="mx-auto w-full max-w-6xl pb-10">
       <div className="mb-7 md:mb-9">
         <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground mt-1">Manage your business, bookings, team, and appearance.</p>
+        <p className="text-sm text-muted-foreground mt-1">Manage your business, bookings, appearance, and people.</p>
       </div>
 
       <div role="tablist" aria-label="Settings" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0">
@@ -450,17 +448,7 @@ function SettingsPage() {
         </div>
       </form>
       ) : (
-      <div className="space-y-8">
-        <div>
-          <h2 className="text-lg font-semibold">People & access</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Manage employees, account access, and your password.</p>
-        </div>
-        <EmployeesManager />
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
-          <TeamAccounts />
-          <ChangePassword />
-        </div>
-      </div>
+        <PeopleManager />
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { canReceiveBookingEmail } from "./team-notification-policy";
+import { canManageBookings } from "./team-notification-policy";
 
 export const sendTeamBookingEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -10,8 +10,8 @@ export const sendTeamBookingEvent = createServerFn({ method: "POST" })
     const { data: booking } = await context.supabase.from("bookings").select("user_id, location_id").eq("id", data.bookingId).maybeSingle();
     if (!booking) throw new Response("Booking not found", { status: 404 });
     if (booking.user_id !== context.userId) {
-      const { data: member } = await context.supabase.from("team_members").select("owner_id, email, access, permissions, location_ids").eq("member_id", context.userId).maybeSingle();
-      if (!member || member.owner_id !== booking.user_id || !canReceiveBookingEmail({ ...member, permissions: member.permissions as { bookings?: boolean }, booking_emails_enabled: true }, booking.location_id)) {
+      const { data: member } = await context.supabase.from("team_members").select("owner_id, access, permissions").eq("member_id", context.userId).maybeSingle();
+      if (!member || member.owner_id !== booking.user_id || !canManageBookings({ access: member.access, permissions: member.permissions as { bookings?: boolean } })) {
         throw new Response("Forbidden", { status: 403 });
       }
     }

@@ -16,6 +16,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyClassesRouteImport } from './routes/my-classes'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -30,6 +31,7 @@ import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as BookBusinessIdRouteImport } from './routes/book.$businessId'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardAccountRouteImport } from './routes/dashboard.account'
 import { Route as DashboardBookingsRouteImport } from './routes/dashboard.bookings'
 import { Route as DashboardClientsRouteImport } from './routes/dashboard.clients'
 import { Route as DashboardLeadsRouteImport } from './routes/dashboard.leads'
@@ -82,6 +84,11 @@ const DemoRoute = DemoRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -152,6 +159,11 @@ const BookBusinessIdRoute = BookBusinessIdRouteImport.update({
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAccountRoute = DashboardAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardBookingsRoute = DashboardBookingsRouteImport.update({
@@ -256,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRouteWithChildren
   '/demo': typeof DemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/my-classes': typeof MyClassesRoute
   '/privacy': typeof PrivacyRoute
@@ -268,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/book/$businessId': typeof BookBusinessIdRoute
+  '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/bookings': typeof DashboardBookingsRoute
   '/dashboard/clients': typeof DashboardClientsRoute
   '/dashboard/leads': typeof DashboardLeadsRoute
@@ -295,6 +309,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/demo': typeof DemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/my-classes': typeof MyClassesRoute
   '/privacy': typeof PrivacyRoute
@@ -307,6 +322,7 @@ export interface FileRoutesByTo {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/book/$businessId': typeof BookBusinessIdRoute
+  '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/bookings': typeof DashboardBookingsRoute
   '/dashboard/clients': typeof DashboardClientsRoute
   '/dashboard/leads': typeof DashboardLeadsRoute
@@ -337,6 +353,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRouteWithChildren
   '/demo': typeof DemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/my-classes': typeof MyClassesRoute
   '/privacy': typeof PrivacyRoute
@@ -349,6 +366,7 @@ export interface FileRoutesById {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/book/$businessId': typeof BookBusinessIdRoute
+  '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/bookings': typeof DashboardBookingsRoute
   '/dashboard/clients': typeof DashboardClientsRoute
   '/dashboard/leads': typeof DashboardLeadsRoute
@@ -380,6 +398,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/demo'
     | '/forgot-password'
+    | '/join'
     | '/login'
     | '/my-classes'
     | '/privacy'
@@ -392,6 +411,7 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/settings'
     | '/book/$businessId'
+    | '/dashboard/account'
     | '/dashboard/bookings'
     | '/dashboard/clients'
     | '/dashboard/leads'
@@ -419,6 +439,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/demo'
     | '/forgot-password'
+    | '/join'
     | '/login'
     | '/my-classes'
     | '/privacy'
@@ -431,6 +452,7 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/settings'
     | '/book/$businessId'
+    | '/dashboard/account'
     | '/dashboard/bookings'
     | '/dashboard/clients'
     | '/dashboard/leads'
@@ -460,6 +482,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/demo'
     | '/forgot-password'
+    | '/join'
     | '/login'
     | '/my-classes'
     | '/privacy'
@@ -472,6 +495,7 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/settings'
     | '/book/$businessId'
+    | '/dashboard/account'
     | '/dashboard/bookings'
     | '/dashboard/clients'
     | '/dashboard/leads'
@@ -502,6 +526,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRouteWithChildren
   DemoRoute: typeof DemoRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
   MyClassesRoute: typeof MyClassesRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -569,6 +594,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -667,6 +699,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/account': {
+      id: '/dashboard/account'
+      path: '/account'
+      fullPath: '/dashboard/account'
+      preLoaderRoute: typeof DashboardAccountRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/bookings': {
@@ -815,6 +854,7 @@ const AdminRouteChildren: AdminRouteChildren = {
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface DashboardRouteChildren {
+  DashboardAccountRoute: typeof DashboardAccountRoute
   DashboardBookingsRoute: typeof DashboardBookingsRoute
   DashboardClientsRoute: typeof DashboardClientsRoute
   DashboardLeadsRoute: typeof DashboardLeadsRoute
@@ -830,6 +870,7 @@ interface DashboardRouteChildren {
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccountRoute: DashboardAccountRoute,
   DashboardBookingsRoute: DashboardBookingsRoute,
   DashboardClientsRoute: DashboardClientsRoute,
   DashboardLeadsRoute: DashboardLeadsRoute,
@@ -856,6 +897,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRouteWithChildren,
   DemoRoute: DemoRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
   MyClassesRoute: MyClassesRoute,
   PrivacyRoute: PrivacyRoute,

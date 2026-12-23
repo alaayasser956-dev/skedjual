@@ -8,6 +8,7 @@ export async function notifyTeamBookingEvent(
   event: {
     ownerId: string;
     locationId: string | null;
+    staffId: string | null;
     bookingId: string;
     kind: "created" | "cancelled" | "updated";
     revision?: string;
@@ -17,13 +18,13 @@ export async function notifyTeamBookingEvent(
 ) {
   try {
     const { data, error } = await supabase.from("team_members")
-      .select("email, access, permissions, location_ids, booking_emails_enabled")
-      .eq("owner_id", event.ownerId).eq("booking_emails_enabled", true);
+      .select("email, access, permissions, location_ids, booking_emails_enabled, own_bookings_only, employee_id")
+      .eq("owner_id", event.ownerId).eq("booking_emails_enabled", true).eq("invite_pending", false);
     if (error) { console.error("Could not load team notification preferences", error.code); return; }
     const notified = new Set((event.alreadyNotified ?? []).map((email) => email.trim().toLowerCase()));
     const eligible = ((data ?? []) as NotificationMember[]).filter((member) => {
       const email = member.email.trim().toLowerCase();
-      if (!canReceiveBookingEmail(member, event.locationId) || notified.has(email)) return false;
+      if (!canReceiveBookingEmail(member, event.locationId, event.staffId) || notified.has(email)) return false;
       notified.add(email);
       return true;
     });
@@ -42,7 +43,7 @@ export async function notifyTeamBookingEvent(
 
 export async function notifyTeamForBooking(supabase: SupabaseClient, bookingId: string, kind: "created" | "updated") {
   const { data: booking } = await supabase.from("bookings")
-    .select("id, user_id, service_id, location_id, location_name, customer_name, customer_email, customer_phone, starts_at, updated_at, booking_code, notes, status")
+    .select("id, user_id, service_id, staff_id, location_id, location_name, customer_name, customer_email, customer_phone, starts_at, updated_at, booking_code, notes, status")
     .eq("id", bookingId).maybeSingle();
   if (!booking || booking.status === "cancelled") return;
   const [{ data: profile }, { data: service }] = await Promise.all([
@@ -52,7 +53,7 @@ export async function notifyTeamForBooking(supabase: SupabaseClient, bookingId: 
   const start = new Date(booking.starts_at);
   const timeZone = profile?.timezone || "Africa/Cairo";
   await notifyTeamBookingEvent(supabase, {
-    ownerId: booking.user_id, locationId: booking.location_id ?? service?.location_id ?? null,
+    ownerId: booking.user_id, locationId: booking.location_id ?? service?.location_id ?? null, staffId: booking.staff_id,
     bookingId, kind, revision: kind === "updated" ? booking.updated_at : undefined,
     templateData: {
       businessName: profile?.business_name || "your business", customerName: booking.customer_name,

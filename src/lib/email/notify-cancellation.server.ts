@@ -87,6 +87,7 @@ export async function notifyBookingCancelled(
     await notifyTeamBookingEvent(supabase, {
       ownerId: booking.user_id,
       locationId: booking.location_id ?? service?.location_id ?? null,
+      staffId: booking.staff_id ?? null,
       bookingId: booking.id,
       kind: "cancelled",
       templateData,

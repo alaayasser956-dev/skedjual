@@ -7,7 +7,7 @@ import { DEMO_EMAIL, DEMO_SLUG, DEMO_USER_ID, exitDemoMode } from "./demo-mode";
 import { createDemoDb, type DemoDb, type Row } from "./demo-seed";
 
 const STORE_KEY = "skedjual-demo-db-v1";
-const SAMPLE_VERSION = 1;
+const SAMPLE_VERSION = 2;
 
 type Result = { data: any; error: { message: string; code?: string } | null; count: number | null; status: number; statusText: string };
 const ok = (data: any): Result => ({ data, error: null, count: null, status: 200, statusText: "OK" });
@@ -322,6 +322,12 @@ export const demoClient = {
   storage,
 };
 
+const DEMO_LINK = "https://skedjual.com/join?t=demo";
+const teamAccess = (data: Row) => ({
+  full_name: data.fullName || null, access: data.access, permissions: data.permissions ?? {}, location_ids: data.locationIds ?? [],
+  own_bookings_only: !!data.ownBookingsOnly, employee_id: data.employeeId ?? null, booking_emails_enabled: !!data.bookingEmailsEnabled,
+});
+
 /* ---------- stand-ins for server actions (the real ones send email / create logins) ---------- */
 export const demoActions = {
   markReminderSent(bookingId: string) {
@@ -330,28 +336,25 @@ export const demoActions = {
     if (b) { b.reminder_sent_at = nowIso(); writeDb(db); }
     return { sent: true };
   },
-  teamCreate({ data }: { data: Row }) {
+  teamInvite({ data }: { data: Row }) {
     const db = readDb();
-    if (db.team_members.some((m) => nameKey(m.email) === nameKey(data.email))) throw new Error("A team account with that email already exists");
-    db.team_members.push({
-      id: newId(), owner_id: DEMO_USER_ID, member_id: newId(), email: data.email, full_name: data.fullName || null, access: data.access,
-      permissions: data.permissions ?? {}, location_ids: data.locationIds ?? [], booking_emails_enabled: !!data.bookingEmailsEnabled,
-      created_at: nowIso(), updated_at: nowIso(),
-    });
+    if (db.team_members.some((m) => nameKey(m.email) === nameKey(data.email))) throw new Error("This email already has a Skedjual account. Use a different one.");
+    const memberId = newId();
+    db.team_members.push({ id: newId(), owner_id: DEMO_USER_ID, member_id: memberId, email: data.email, ...teamAccess(data), invite_pending: true, created_at: nowIso(), updated_at: nowIso() });
     writeDb(db);
-    return { ok: true };
+    return { memberId, sent: true, link: DEMO_LINK };
   },
   teamUpdate({ data }: { data: Row }) {
     const db = readDb();
     const m = db.team_members.find((x) => x.member_id === data.memberId);
     if (m) {
-      Object.assign(m, {
-        full_name: data.fullName || null, access: data.access, permissions: data.permissions ?? {},
-        location_ids: data.locationIds ?? [], booking_emails_enabled: !!data.bookingEmailsEnabled, updated_at: nowIso(),
-      });
+      Object.assign(m, teamAccess(data), { updated_at: nowIso() });
       writeDb(db);
     }
     return { ok: true };
+  },
+  teamSendLink({ data }: { data: Row }) {
+    return { sent: data.email === true, link: DEMO_LINK };
   },
   teamDelete({ data }: { data: Row }) {
     const db = readDb();
