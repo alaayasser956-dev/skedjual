@@ -56,7 +56,7 @@ const Email = ({
       <DetailList
         items={[
           ["Client", customerName || "—"],
-          ["Email", customerEmail || "—"],
+          ["Email", customerEmail],
           ["Phone", customerPhone],
           ["Service", serviceName],
           ["Date", dateText],

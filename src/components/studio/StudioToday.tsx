@@ -121,7 +121,8 @@ export function StudioToday() {
   const minutes = nextStart ? differenceInMinutes(nextStart, now) : 0;
   const happening = !!nextStart && nextStart <= now;
   const nextCount = next ? counts[next.id] : undefined;
-  const nextOpen = nextCount ? nextCount.booked - nextCount.attended - nextCount.absent : 0;
+  // The same half hour before the class as in the list itself.
+  const attendanceOpen = !!nextStart && nextStart.getTime() - now.getTime() <= 30 * 60_000 && !!nextCount?.booked;
   const hasSide = packagesOn || payOn;
 
   return (
@@ -148,8 +149,7 @@ export function StudioToday() {
                   <p className="mt-1 text-sm text-muted-foreground">{nextCount?.booked ?? 0} of {cap(next)} booked{happening && nextCount ? `, ${nextCount.attended} here` : ""}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {happening && nextOpen > 0 && <Button className="rounded-xl" disabled={busy !== null} onClick={() => void markAll(next)}>{busy === next.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-1 h-4 w-4" />} Everyone is here</Button>}
-                  <Button variant="outline" className="rounded-xl" onClick={() => open(next)}>{happening ? "Open list" : "See who's coming"}</Button>
+                  <Button variant={attendanceOpen ? "default" : "outline"} className="rounded-xl" onClick={() => open(next)}>{attendanceOpen ? "Take attendance" : "See who's coming"}</Button>
                 </div>
               </div>
             ) : (
@@ -172,7 +172,7 @@ export function StudioToday() {
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5">
                     <div className="min-w-0"><p className="truncate text-sm font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{format(new Date(s.starts_at), isSameDay(new Date(s.starts_at), now) ? "'Today' h:mm a" : "EEE, MMM d · h:mm a")} · {left} not marked</p></div>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => open(s)}>Open list</Button>
+                      <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => open(s)}>Take attendance</Button>
                       <Button size="sm" variant="outline" className="rounded-lg" disabled={busy !== null} onClick={() => void markAll(s)}>{busy === s.id && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Everyone came</Button>
                     </div>
                   </li>

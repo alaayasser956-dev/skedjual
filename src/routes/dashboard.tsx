@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Navigate, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Calendar, CalendarDays, ChevronRight, Inbox, LayoutDashboard, LogOut, Menu, Plus, ScanLine, Settings, Settings2, Shield, Ticket, UserRound, Users, Wallet, X } from "lucide-react";
+import { Calendar, CalendarDays, ChevronRight, Inbox, LayoutDashboard, LogOut, Menu, Repeat, Plus, ScanLine, Settings, Settings2, Shield, Ticket, UserRound, Users, Wallet, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { findPage } from "@/lib/team-access";
@@ -110,6 +110,7 @@ function DashboardLayout() {
   const studioPages = [
     { ...today, show: today.show && studioStaff },
     schedule,
+    { to: "/dashboard/studio/class-list" as const, label: "Classes", icon: Repeat, exact: false, show: studioStaff },
     clients,
     { to: "/dashboard/studio/packages" as const, label: "Packages", icon: Ticket, exact: false, show: studioStaff && features.studio_packages_enabled !== false },
     { to: "/dashboard/studio/team" as const, label: "Team", icon: UserRound, exact: false, show: permissions.settings !== false },

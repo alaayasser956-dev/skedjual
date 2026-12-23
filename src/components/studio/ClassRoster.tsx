@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Ban, Check, Loader2, MoreHorizontal, Pencil, Search, UserPlus } from "lucide-react";
-import { format } from "date-fns";
+import { Ban, Check, Loader2, MoreHorizontal, Pencil, ScanLine, Search, UserPlus } from "lucide-react";
+import { format, isToday } from "date-fns";
 import { toast } from "sonner";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { decodeBookingQR } from "@/components/BookingQRCode";
 import { SellPackageDialog } from "@/components/studio/SellPackageDialog";
+import { TicketScanner, type ScanResult } from "@/components/studio/TicketScanner";
 import { fetchRoster, sessionsLeftLabel, studioErrorMessage, type Attendance, type ClassSession, type RosterEntry } from "@/lib/studio";
 
 interface ClientHit { id: string; name: string; email: string | null; phone: string | null; client_code: string | null }
@@ -37,6 +39,7 @@ export function ClassRoster({
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [selling, setSelling] = useState<{ id: string; name: string } | null>(null);
 
@@ -51,16 +54,20 @@ export function ClassRoster({
     setLoading(false);
   }, [sessionId]);
 
-  useEffect(() => { setRows([]); setAdding(false); setConfirmCancel(false); void load(); }, [load]);
+  useEffect(() => { setRows([]); setAdding(false); setScanning(false); setConfirmCancel(false); void load(); }, [load]);
 
   if (!session) return null;
-  const live = rows.filter((r) => r.status !== "cancelled");
+  // By name, so nobody jumps to another place while people are being ticked.
+  const live = rows.filter((r) => r.status !== "cancelled").sort((a, b) => a.customer_name.localeCompare(b.customer_name));
   const gone = rows.filter((r) => r.status === "cancelled");
   const attended = live.filter((r) => r.attendance === "attended").length;
   const unmarked = live.filter((r) => (r.attendance ?? "booked") === "booked").length;
   const start = new Date(session.starts_at);
   // Attendance opens half an hour before the class, for people who come early.
-  const canMark = session.status === "scheduled" && start.getTime() - 30 * 60_000 <= Date.now();
+  const opens = new Date(start.getTime() - 30 * 60_000);
+  const canMark = session.status === "scheduled" && opens.getTime() <= Date.now();
+  const started = start.getTime() <= Date.now();
+  const scanOn = profile?.features?.qr_enabled !== false;
 
   const refresh = async () => { await load(); onChanged(); };
 
@@ -83,6 +90,35 @@ export function ClassRoster({
     else toast.success("Everyone is marked as here");
     await refresh();
     setBusy(null);
+  };
+
+  /** The class is over for attendance: whoever isn't ticked didn't come. */
+  const finish = async () => {
+    setBusy("finish");
+    for (const r of live.filter((x) => (x.attendance ?? "booked") === "booked")) {
+      const { error } = await supabase.rpc("studio_set_attendance", { p_booking_id: r.id, p_status: "absent" });
+      if (error) { toast.error(studioErrorMessage(error)); break; }
+    }
+    setScanning(false);
+    await refresh();
+    setBusy(null);
+  };
+
+  // Whoever can open this list may tick anyone on it, so a ticket only has to match someone here.
+  const scanTicket = async (raw: string): Promise<ScanResult> => {
+    const ticket = decodeBookingQR(raw);
+    if (!ticket) return { ok: false, text: "That isn't a Skedjual ticket." };
+    try {
+      const now = await fetchRoster(session.id);
+      const r = now.find((x) => x.id === ticket.bookingId);
+      if (!r) return { ok: false, text: "This ticket is for another class." };
+      if (r.status === "cancelled") return { ok: false, text: `${r.customer_name}'s booking is cancelled.` };
+      if (r.attendance === "attended") return { ok: true, text: `${r.customer_name} is already ticked.` };
+      const { error } = await supabase.rpc("studio_set_attendance", { p_booking_id: r.id, p_status: "attended" });
+      if (error) return { ok: false, text: studioErrorMessage(error) };
+      void refresh();
+      return { ok: true, text: `${r.customer_name} is here.` };
+    } catch { return { ok: false, text: "Couldn't check that ticket. Try again." }; }
   };
 
   const setPaid = async (r: RosterEntry, paid: boolean) => {
@@ -109,37 +145,44 @@ export function ClassRoster({
     const att = (r.attendance ?? "booked") as Attendance;
     const contact = [r.customer_phone, realEmail(r.customer_email)].filter(Boolean).join(" · ");
     const needsPackage = packagesOn && !r.used_package && (r.sessions_left === null || r.sessions_left === 0);
+    const here = att === "attended";
+    const details = (
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{r.customer_name}</span>
+        <span className="block text-xs text-muted-foreground">
+          {[packagesOn && sessionsLeftLabel(r.sessions_left), r.visits === 0 ? "First time" : `${r.visits} visit${r.visits === 1 ? "" : "s"} before`, r.drop_in_paid && "Paid for this class"].filter(Boolean).join(" · ")}
+        </span>
+        {contact && <span className="block truncate text-xs text-muted-foreground">{contact}</span>}
+      </span>
+    );
     return (
-      <li key={r.id} className="flex items-center gap-2 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{r.customer_name}</p>
-          <p className="text-xs text-muted-foreground">
-            {[packagesOn && sessionsLeftLabel(r.sessions_left), r.visits === 0 ? "First time" : `${r.visits} visit${r.visits === 1 ? "" : "s"} before`, r.drop_in_paid && "Paid for this class"].filter(Boolean).join(" · ")}
-          </p>
-          {contact && <p className="truncate text-xs text-muted-foreground">{contact}</p>}
-        </div>
-        {busy === r.id ? <Loader2 className="mx-3 h-4 w-4 animate-spin" /> : (
-          <>
-            {canMark && (
-              <div className="flex shrink-0 gap-1">
-                <Button size="sm" variant={att === "attended" ? "default" : "outline"} aria-pressed={att === "attended"} aria-label={`${r.customer_name} is here`}
-                  className="h-9 rounded-lg px-3" onClick={() => void mark(r, att === "attended" ? "booked" : "attended")}><Check className="mr-1 h-4 w-4" /> Here</Button>
-                <Button size="sm" variant={att === "absent" ? "default" : "outline"} aria-pressed={att === "absent"} aria-label={`${r.customer_name} didn't come`}
-                  className="h-9 rounded-lg px-3" onClick={() => void mark(r, att === "absent" ? "booked" : "absent")}>Didn't come</Button>
-              </div>
-            )}
-            {isStaff && session.status === "scheduled" && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-9 w-9 shrink-0 rounded-lg" aria-label={`More actions for ${r.customer_name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+      <li key={r.id} className="flex items-center gap-2">
+        {canMark ? (
+          <button type="button" role="checkbox" aria-checked={here} aria-label={`${r.customer_name} is here`} disabled={busy !== null} onClick={() => void mark(r, here ? "booked" : "attended")} className="flex min-w-0 flex-1 items-center gap-3 py-3 text-left">
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${here ? "border-primary bg-primary text-primary-foreground" : "border-input"}`}>
+              {busy === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : here && <Check className="h-4 w-4" strokeWidth={3} />}
+            </span>
+            {details}
+            {att === "absent" && <span className="shrink-0 text-xs font-medium text-destructive">Didn't come</span>}
+          </button>
+        ) : <div className="flex min-w-0 flex-1 py-3">{details}</div>}
+        {session.status === "scheduled" && (canMark || isStaff) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-9 w-9 shrink-0 rounded-lg" aria-label={`More actions for ${r.customer_name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {canMark && (att === "absent"
+                ? <DropdownMenuItem onSelect={() => void mark(r, "booked")}>Clear "didn't come"</DropdownMenuItem>
+                : <DropdownMenuItem onSelect={() => void mark(r, "absent")}>Didn't come</DropdownMenuItem>)}
+              {isStaff && (
+                <>
                   {packagesOn && r.client_id && <DropdownMenuItem onSelect={() => setSelling({ id: r.client_id!, name: r.customer_name })}>Sell a package</DropdownMenuItem>}
                   {(needsPackage || !packagesOn || r.drop_in_paid) && <DropdownMenuItem onSelect={() => void setPaid(r, !r.drop_in_paid)}>{r.drop_in_paid ? "Not paid for this class" : "Paid for this class"}</DropdownMenuItem>}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => void mark(r, "cancelled")} className="text-destructive focus:text-destructive">Take out of this class</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </li>
     );
@@ -158,19 +201,32 @@ export function ClassRoster({
 
           {session.status === "cancelled" && <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">This class is cancelled.</p>}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm"><span className="font-semibold">{live.length} of {session.capacity}</span> booked{canMark && live.length > 0 ? `, ${attended} here` : ""}</p>
-            {canMark && unmarked > 0 && (
-              <Button onClick={() => void markAll()} disabled={busy !== null} className="rounded-xl">
-                {busy === "all" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-1 h-4 w-4" />} {unmarked === live.length ? "Everyone is here" : "The rest are here"}
+          <p className="text-sm"><span className="font-semibold">{live.length} of {session.capacity}</span> booked{canMark && live.length > 0 ? `, ${attended} here` : ""}</p>
+          {session.status === "scheduled" && !canMark && live.length > 0 && (
+            <p className="rounded-xl bg-secondary/60 px-3 py-2 text-sm">Attendance opens {isToday(opens) ? "at" : `${format(opens, "EEE, MMM d")} at`} {format(opens, "h:mm a")}.</p>
+          )}
+          {canMark && live.length > 0 && (scanning ? <TicketScanner onScan={scanTicket} onClose={() => setScanning(false)} /> : (unmarked > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              {scanOn && <Button className="rounded-xl" disabled={busy !== null} onClick={() => setScanning(true)}><ScanLine className="mr-2 h-4 w-4" /> Scan tickets</Button>}
+              <Button variant="outline" onClick={() => void markAll()} disabled={busy !== null} className={`rounded-xl ${scanOn ? "" : "col-span-2"}`}>
+                {busy === "all" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />} {unmarked === live.length ? "Tick everyone" : "Tick the rest"}
               </Button>
-            )}
-          </div>
+            </div>
+          )))}
 
           {loading && rows.length === 0 ? <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
           : failed ? <p className="py-6 text-center text-sm text-muted-foreground">Couldn't load who is in this class. <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => void load()}>Try again</button></p>
           : live.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nobody is booked into this class yet.</p>
           : <ul className="divide-y divide-border">{live.map(row)}</ul>}
+
+          {canMark && started && live.length > 0 && (unmarked > 0 ? (
+            <div className="space-y-2">
+              <Button variant={attended > 0 ? "default" : "outline"} className="w-full rounded-xl" disabled={busy !== null} onClick={() => void finish()}>
+                {busy === "finish" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Finish: {unmarked} didn't come
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">Tick whoever is here, then finish. You can still change it later.</p>
+            </div>
+          ) : <p className="rounded-xl bg-secondary/60 px-3 py-2 text-center text-sm font-medium">Attendance done: {attended} here{live.length > attended ? `, ${live.length - attended} didn't come` : ""}</p>)}
 
           {isStaff && session.status === "scheduled" && (
             adding
@@ -198,16 +254,16 @@ export function ClassRoster({
             <div className="border-t border-border pt-3">
               {confirmCancel ? (
                 <div className="space-y-3">
-                  <p className="text-sm">Cancel this class?{live.length > 0 ? ` We'll email everyone who is booked (${live.length}).` : ""}</p>
+                  <p className="text-sm">Cancel this date?{live.length > 0 ? ` We'll email everyone who is booked (${live.length}).` : ""}</p>
                   <div className="flex gap-2">
-                    <Button variant="ghost" className="rounded-xl" onClick={() => setConfirmCancel(false)}>Keep class</Button>
-                    <Button variant="destructive" className="rounded-xl" disabled={busy === "class"} onClick={() => void cancelClass()}>{busy === "class" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Cancel class</Button>
+                    <Button variant="ghost" className="rounded-xl" onClick={() => setConfirmCancel(false)}>Keep it</Button>
+                    <Button variant="destructive" className="rounded-xl" disabled={busy === "class"} onClick={() => void cancelClass()}>{busy === "class" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Cancel date</Button>
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {onEdit && <Button variant="ghost" size="sm" className="rounded-lg" onClick={() => onEdit(session)}><Pencil className="mr-1 h-4 w-4" /> Edit or move class</Button>}
-                  <Button variant="ghost" size="sm" className="rounded-lg text-destructive hover:text-destructive" onClick={() => setConfirmCancel(true)}><Ban className="mr-1 h-4 w-4" /> Cancel class</Button>
+                  {onEdit && <Button variant="ghost" size="sm" className="rounded-lg" onClick={() => onEdit(session)}><Pencil className="mr-1 h-4 w-4" /> Edit or move this date</Button>}
+                  <Button variant="ghost" size="sm" className="rounded-lg text-destructive hover:text-destructive" onClick={() => setConfirmCancel(true)}><Ban className="mr-1 h-4 w-4" /> Cancel this date</Button>
                 </div>
               )}
             </div>

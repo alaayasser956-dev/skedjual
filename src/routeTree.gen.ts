@@ -43,6 +43,7 @@ import { Route as AdminAccountsAccountIdRouteImport } from './routes/admin.accou
 import { Route as ApiPublicContactRouteImport } from './routes/api/public/contact'
 import { Route as ApiPublicLeadsRouteImport } from './routes/api/public/leads'
 import { Route as DashboardStudioIndexRouteImport } from './routes/dashboard.studio.index'
+import { Route as DashboardStudioClassListRouteImport } from './routes/dashboard.studio.class-list'
 import { Route as DashboardStudioClassesRouteImport } from './routes/dashboard.studio.classes'
 import { Route as DashboardStudioClientsRouteImport } from './routes/dashboard.studio.clients'
 import { Route as DashboardStudioEarningsRouteImport } from './routes/dashboard.studio.earnings'
@@ -224,6 +225,12 @@ const DashboardStudioIndexRoute = DashboardStudioIndexRouteImport.update({
   path: '/studio/',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardStudioClassListRoute =
+  DashboardStudioClassListRouteImport.update({
+    id: '/studio/class-list',
+    path: '/studio/class-list',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const DashboardStudioClassesRoute = DashboardStudioClassesRouteImport.update({
   id: '/studio/classes',
   path: '/studio/classes',
@@ -310,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
+  '/dashboard/studio/class-list': typeof DashboardStudioClassListRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
   '/dashboard/studio/earnings': typeof DashboardStudioEarningsRoute
@@ -354,6 +362,7 @@ export interface FileRoutesByTo {
   '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
+  '/dashboard/studio/class-list': typeof DashboardStudioClassListRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
   '/dashboard/studio/earnings': typeof DashboardStudioEarningsRoute
@@ -401,6 +410,7 @@ export interface FileRoutesById {
   '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
+  '/dashboard/studio/class-list': typeof DashboardStudioClassListRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
   '/dashboard/studio/earnings': typeof DashboardStudioEarningsRoute
@@ -449,6 +459,7 @@ export interface FileRouteTypes {
     | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
+    | '/dashboard/studio/class-list'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/clients'
     | '/dashboard/studio/earnings'
@@ -493,6 +504,7 @@ export interface FileRouteTypes {
     | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
+    | '/dashboard/studio/class-list'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/clients'
     | '/dashboard/studio/earnings'
@@ -539,6 +551,7 @@ export interface FileRouteTypes {
     | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
+    | '/dashboard/studio/class-list'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/clients'
     | '/dashboard/studio/earnings'
@@ -820,6 +833,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardStudioIndexRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/studio/class-list': {
+      id: '/dashboard/studio/class-list'
+      path: '/studio/class-list'
+      fullPath: '/dashboard/studio/class-list'
+      preLoaderRoute: typeof DashboardStudioClassListRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/studio/classes': {
       id: '/dashboard/studio/classes'
       path: '/studio/classes'
@@ -922,6 +942,7 @@ interface DashboardRouteChildren {
   DashboardServicesRoute: typeof DashboardServicesRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardStudioClassListRoute: typeof DashboardStudioClassListRoute
   DashboardStudioClassesRoute: typeof DashboardStudioClassesRoute
   DashboardStudioClientsRoute: typeof DashboardStudioClientsRoute
   DashboardStudioEarningsRoute: typeof DashboardStudioEarningsRoute
@@ -939,6 +960,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardServicesRoute: DashboardServicesRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardStudioClassListRoute: DashboardStudioClassListRoute,
   DashboardStudioClassesRoute: DashboardStudioClassesRoute,
   DashboardStudioClientsRoute: DashboardStudioClientsRoute,
   DashboardStudioEarningsRoute: DashboardStudioEarningsRoute,
