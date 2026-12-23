@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { sharePreview } from "@/lib/share-preview";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { enterDemoMode } from "@/lib/demo/demo-mode";
@@ -13,7 +12,7 @@ export const Route = createFileRoute("/demo")({
       { property: "og:title", content: "Try the Skedjual live demo" },
       { property: "og:description", content: "The full dashboard with a sample business — bookings, clients, services and settings. No account needed." },
       { property: "og:type", content: "website" },
-      ...sharePreview,
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: DemoEntry,
