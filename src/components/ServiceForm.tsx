@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Loader2, Plus } from "lucide-react";
 import { supabase } from "@/lib/data-client";
+import { useAuth } from "@/lib/auth-context";
 import { Chip } from "@/components/Chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,13 +92,14 @@ export function ServiceForm({
   target, bizId, currency, timeZone, multiLocation, services, locations, categories, employees,
   onCategoryAdded, onEmployeeAdded, onClose, onSaved,
 }: Props) {
+  const { isSalon } = useAuth();
   const source = target.mode === "new" ? null : target.service;
   const editing = target.mode === "edit";
 
   const [name, setName] = useState(source ? (editing ? source.name : `${source.name} copy`) : "");
   const [price, setPrice] = useState(source?.price_cents ? String(source.price_cents / 100) : "");
   const [duration, setDuration] = useState(String(source?.duration_minutes ?? 30));
-  const [hasDuration, setHasDuration] = useState(source ? source.has_duration !== false : true);
+  const [hasDuration, setHasDuration] = useState(isSalon || !source || source.has_duration !== false);
   const [customDuration, setCustomDuration] = useState(!!source && source.has_duration !== false && !DURATIONS.includes(source.duration_minutes));
   const [locIds, setLocIds] = useState<string[]>(() => {
     const id = source ? source.location_id : (target.mode === "new" && target.locationId) || locations[0]?.id;
@@ -110,7 +112,7 @@ export function ServiceForm({
   const [ownHours, setOwnHours] = useState<WorkingHours | null>(source?.working_hours ? structuredClone(source.working_hours) : null);
   const [hoursOpen, setHoursOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [bookingMode, setBookingMode] = useState<BookingMode>(source?.has_schedule === false ? "none" : source?.has_time === false ? "date" : "time");
+  const [bookingMode, setBookingMode] = useState<BookingMode>(isSalon ? "time" : source?.has_schedule === false ? "none" : source?.has_time === false ? "date" : "time");
   const [slotInterval, setSlotInterval] = useState(String(source?.slot_interval_minutes ?? 30));
   const [unlimited, setUnlimited] = useState((source?.slot_capacity ?? 1) >= UNLIMITED);
   const [capacity, setCapacity] = useState(String((source?.slot_capacity ?? 1) >= UNLIMITED ? 1 : source?.slot_capacity ?? 1));
@@ -238,7 +240,7 @@ export function ServiceForm({
                   </Chip>
                 ))}
                 <Chip selected={hasDuration && customDuration} onClick={() => { setHasDuration(true); setCustomDuration(true); }}>Other</Chip>
-                <Chip selected={!hasDuration} onClick={() => { setHasDuration(false); setCustomDuration(false); }}>No duration</Chip>
+                {!isSalon && <Chip selected={!hasDuration} onClick={() => { setHasDuration(false); setCustomDuration(false); }}>No duration</Chip>}
               </div>
               {hasDuration && customDuration && (
                 <div className="flex items-center gap-2 pt-1">
@@ -333,13 +335,14 @@ export function ServiceForm({
                     <Label htmlFor="svc-desc">Description</Label>
                     <Textarea id="svc-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Shown to clients on your booking page" className="rounded-xl" rows={2} />
                   </div>
-                  <fieldset className="space-y-2">
+                  {/* Every service in a salon visit follows the one before, so each needs a time. */}
+                  {!isSalon && <fieldset className="space-y-2">
                     <legend className="text-sm font-medium">What do clients choose?</legend>
                     <div className="flex flex-wrap gap-2">
                       {BOOKING_MODES.map((m) => <Chip key={m.id} selected={bookingMode === m.id} onClick={() => setBookingMode(m.id)}>{m.label}</Chip>)}
                     </div>
                     <p className="text-xs text-muted-foreground">{modeHint}</p>
-                  </fieldset>
+                  </fieldset>}
                   {bookingMode !== "none" && (
                     <div className="space-y-2">
                       <Label htmlFor="svc-cap">{bookingMode === "time" ? "Clients at the same time" : "Bookings per day"}</Label>

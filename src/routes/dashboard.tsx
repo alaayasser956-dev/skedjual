@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Navigate, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Calendar, CalendarDays, ChevronRight, Inbox, LayoutDashboard, LogOut, Menu, Repeat, Plus, ScanLine, Settings, Settings2, Shield, Ticket, UserRound, Users, Wallet, X } from "lucide-react";
+import { Calendar, CalendarDays, CalendarRange, ChevronRight, Inbox, LayoutDashboard, LogOut, Menu, Repeat, Plus, ScanLine, Settings, Settings2, Shield, Ticket, UserRound, Users, Wallet, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { findPage } from "@/lib/team-access";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardLayout() {
   const navigate = useNavigate();
-  const { user, profile, isAdmin, loading, signOut, refreshProfile, permissions, instructor, instructorOff, isStudio, membership, businessId, allowedLocationIds, ownStaffId } = useAuth();
+  const { user, profile, isAdmin, loading, signOut, refreshProfile, permissions, instructor, instructorOff, isStudio, isSalon, membership, businessId, allowedLocationIds, ownStaffId } = useAuth();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const businessName = profile?.business_name || user?.email?.split("@")[0] || "Your business";
@@ -101,6 +101,8 @@ function DashboardLayout() {
   const studioStaff = isStudio && (!!instructor || (permissions.bookings === true && ownStaffId === null));
   const today = { to: "/dashboard" as const, label: "Today", icon: LayoutDashboard, exact: true, show: permissions.overview !== false };
   const bookings = { to: "/dashboard/bookings" as const, label: "Bookings", icon: Calendar, exact: false, show: features.bookings_enabled !== false && permissions.bookings !== false };
+  // A salon plans its day by person.
+  const calendar = { to: "/dashboard/calendar" as const, label: "Calendar", icon: CalendarRange, exact: false, show: isSalon && bookings.show };
   const scan = { to: "/dashboard/scan" as const, label: "Scan QR", icon: ScanLine, exact: false, show: features.qr_enabled !== false && permissions.scan !== false };
   const clients = { to: "/dashboard/clients" as const, label: "Clients", icon: Users, exact: false, show: features.clients_enabled !== false && permissions.clients !== false };
   const services = { to: "/dashboard/services" as const, label: "Services", icon: Settings2, exact: false, show: features.services_enabled !== false && permissions.services !== false };
@@ -127,7 +129,7 @@ function DashboardLayout() {
   ];
   const menuPages = instructor ? instructorPages
     : isStudio ? [...studioPages, ...(studioStaff ? [] : [bookings]), ...(studioLinked.includes(scan) ? [] : [scan])]
-    : [today, bookings, scan, clients, services, leads, settings];
+    : [today, calendar, bookings, scan, clients, services, leads, settings];
   const pages = instructor || !isStudio ? menuPages : [...menuPages, ...studioLinked, { ...services, show: false }];
   const navItems = menuPages.filter((i) => i.show);
   // A page that is not in the menu can't be opened by its address either.
@@ -140,7 +142,7 @@ function DashboardLayout() {
 
 
   // Phone bottom bar: the pages used most, a + for a new booking, and the full menu under More.
-  const barItems = instructor ? navItems : navItems.filter((i) => ["/dashboard", isStudio ? "/dashboard/studio/classes" : "/dashboard/bookings", "/dashboard/clients"].includes(i.to));
+  const barItems = instructor ? navItems : navItems.filter((i) => ["/dashboard", isStudio ? "/dashboard/studio/classes" : isSalon ? "/dashboard/calendar" : "/dashboard/bookings", "/dashboard/clients"].includes(i.to));
   const canAdd = !instructor && navItems.some((i) => i.to === (isStudio ? "/dashboard/studio/classes" : "/dashboard/bookings"));
   // A studio's list of bookings belongs to its Schedule.
   const activePath = isStudio && studioStaff && location.pathname.startsWith("/dashboard/bookings") ? "/dashboard/studio/classes" : location.pathname;

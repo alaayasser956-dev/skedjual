@@ -16,7 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { adminDeleteAccount, adminImpersonateAccount, adminListLogins, adminSetAccountActive, adminSetOption } from "@/lib/admin.functions";
-import { FEATURE_GROUPS, accountName, accountState, type AccountOption, type AdminAccount, type FeatureKey } from "@/lib/admin-accounts";
+import { BUSINESS_MODULES, FEATURE_GROUPS, MODULE_HINTS, MODULE_LABELS, accountName, accountState, type AccountOption, type AdminAccount, type BusinessModule, type FeatureKey } from "@/lib/admin-accounts";
 import { callServer } from "@/lib/call-server";
 import { startImpersonation } from "@/lib/impersonation";
 import { useAdminAccounts } from "@/lib/use-admin-accounts";
@@ -195,14 +195,13 @@ function Business({ account, reload }: { account: AdminAccount; reload: () => Pr
                 <li className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
                     <p className="text-sm font-medium">Module</p>
-                    <p className="text-xs text-muted-foreground">Studios runs on classes instead of services.</p>
+                    <p className="text-xs text-muted-foreground">{MODULE_HINTS[account.business_module as BusinessModule]}</p>
                   </div>
                   <Select value={account.business_module} disabled={saving}
-                    onValueChange={(v) => setOption({ type: "module", module: v as "standard" | "studios" }, v === "studios" ? "Switched to Skedjual Studios" : "Switched to Standard Skedjual")}>
+                    onValueChange={(v) => setOption({ type: "module", module: v as BusinessModule }, `Switched to ${MODULE_LABELS[v as BusinessModule]}`)}>
                     <SelectTrigger className="w-48 rounded-xl" aria-label="Module"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="standard">Standard Skedjual</SelectItem>
-                      <SelectItem value="studios">Skedjual Studios</SelectItem>
+                      {BUSINESS_MODULES.map((m) => <SelectItem key={m} value={m}>{MODULE_LABELS[m]}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </li>

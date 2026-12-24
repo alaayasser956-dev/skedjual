@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { FEATURE_KEYS } from "./admin-accounts";
+import { BUSINESS_MODULES, FEATURE_KEYS } from "./admin-accounts";
 
 /*
  * Everything a platform admin can do. Each action checks the admin role, uses the service client and
@@ -16,7 +16,7 @@ const CreateAccountInput = z.object({
   businessName: z.string().min(1).max(200),
   fullName: z.string().max(200).optional().default(""),
   isAdmin: z.boolean().default(false),
-  module: z.enum(["standard", "studios"]).default("standard"),
+  module: z.enum(BUSINESS_MODULES).default("standard"),
 });
 
 export const adminCreateAccount = createServerFn({ method: "POST" })
@@ -123,7 +123,7 @@ const OptionInput = UserInput.extend({
   option: z.discriminatedUnion("type", [
     z.object({ type: z.literal("feature"), key: z.enum(FEATURE_KEYS), on: z.boolean() }),
     z.object({ type: z.literal("lead_form"), on: z.boolean() }),
-    z.object({ type: z.literal("module"), module: z.enum(["standard", "studios"]) }),
+    z.object({ type: z.literal("module"), module: z.enum(BUSINESS_MODULES) }),
   ]),
 });
 

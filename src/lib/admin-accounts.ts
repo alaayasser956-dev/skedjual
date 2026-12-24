@@ -3,6 +3,15 @@ import type { Database } from "@/integrations/supabase/types";
 /** One account with its numbers, from the `admin_account_summary` database function. */
 export type AdminAccount = Database["public"]["Functions"]["admin_account_summary"]["Returns"][number];
 
+export const BUSINESS_MODULES = ["standard", "salon", "studios"] as const;
+export type BusinessModule = (typeof BUSINESS_MODULES)[number];
+export const MODULE_LABELS: Record<BusinessModule, string> = { standard: "Standard Skedjual", salon: "Skedjual Salon", studios: "Skedjual Studios" };
+export const MODULE_HINTS: Record<BusinessModule, string> = {
+  standard: "One service per booking.",
+  salon: "Clients book several services in one visit, with a calendar per person.",
+  studios: "Runs on classes instead of services.",
+};
+
 export const FEATURE_KEYS = [
   "bookings_enabled", "services_enabled", "clients_enabled", "qr_enabled", "multi_location_enabled",
   "send_email_enabled", "send_message_enabled", "email_confirmations_enabled", "email_reminders_enabled",
@@ -14,7 +23,7 @@ export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type AccountOption =
   | { type: "feature"; key: FeatureKey; on: boolean }
   | { type: "lead_form"; on: boolean }
-  | { type: "module"; module: "standard" | "studios" };
+  | { type: "module"; module: BusinessModule };
 
 /**
  * What a business can use. The database and the email code enforce these, except the two "Send" buttons,
@@ -88,7 +97,7 @@ export function describeActivity(action: string, detail: string): string {
     const [key, state] = detail.split(":");
     return `Turned ${state === "on" ? "on" : "off"} ${key === "lead_form" ? "Lead form" : FEATURE_LABELS[key] ?? key}`;
   }
-  if (action === "module_changed") return `Switched to ${detail === "studios" ? "Skedjual Studios" : "Standard Skedjual"}`;
+  if (action === "module_changed") return `Switched to ${MODULE_LABELS[detail as BusinessModule] ?? MODULE_LABELS.standard}`;
   const words: Record<string, string> = {
     account_created: "Created the account", account_approved: "Approved the account", account_rejected: "Rejected the request",
     account_activated: "Activated the account", account_deactivated: "Deactivated the account", account_deleted: "Deleted the account",

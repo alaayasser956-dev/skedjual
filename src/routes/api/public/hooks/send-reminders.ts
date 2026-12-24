@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         const { data: bookings, error } = await supabase
           .from("bookings")
           .select(
-            "id, user_id, service_id, class_session_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes, reminder_sent_at"
+            "id, user_id, service_id, class_session_id, customer_name, customer_email, starts_at, booking_code, confirmation_token, status, notes, reminder_sent_at, visit_id"
           )
           .gte("starts_at", fromIso)
           .lt("starts_at", toIso)
@@ -73,6 +73,8 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
         const leadMeetings = await findLeadMeetings(supabase, bookings);
 
+        const { loadVisitParts, partNames } = await import("@/lib/email/visit.server");
+
         const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
 
         // pg_cron calls this every 5 minutes. Send once the reminder time is at
@@ -95,6 +97,9 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
           if (now < targetMs - TICK_LOOKBACK_MS) {
             continue;
           }
+          // A salon visit gets one reminder, for its first service.
+          const visit = await loadVisitParts(supabase, b);
+          if (visit && visit[0].id !== b.id) continue;
           considered++;
 
           const service = serviceMap.get(b.service_id ?? b.class_session_id ?? "");
@@ -117,7 +122,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
               businessName: profile?.business_name || "Skedjual",
               businessEmail: leadMeetings.has(b.id) ? undefined : profile?.email || undefined,
               customerName: b.customer_name,
-              serviceName: service?.name || "your appointment",
+              serviceName: visit ? partNames(visit) : service?.name || "your appointment",
               dateText,
               timeText,
               bookingCode: b.booking_code,
@@ -132,7 +137,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
             await supabase
               .from("bookings")
               .update({ reminder_sent_at: new Date().toISOString() })
-              .eq("id", b.id);
+              .in("id", visit ? visit.map((p) => p.id) : [b.id]);
           }
         }
 

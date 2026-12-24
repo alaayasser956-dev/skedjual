@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendAppEmail } from "./send-app-email.server";
 import { notifyTeamForBooking } from "./notify-team.server";
 import { findLeadMeetings } from "./lead-meetings.server";
+import { visitSummary } from "@/lib/salon";
+import { loadVisitParts, partNames, staffShares } from "./visit.server";
 
 /**
  * Server-only: send the confirmation (or reschedule confirmation) email for a
@@ -14,7 +16,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
 
   const { data: booking } = await supabase
     .from("bookings")
-    .select("id, user_id, service_id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, booking_code, confirmation_token, status, notes, staff_id, staff_name, location_id, location_name, location_address, class_session_id")
+    .select("id, user_id, service_id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, booking_code, confirmation_token, status, notes, staff_id, staff_name, location_id, location_name, location_address, class_session_id, visit_id")
     .eq("id", bookingId)
     .maybeSingle();
   if (!booking || !booking.customer_email) return { sent: false, reason: "not_found" };
@@ -40,6 +42,9 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     : { data: null };
   const service = serviceRow ?? (classRow ? { name: classRow.name, staff_members: [], has_duration: true, has_time: true } : null);
 
+  // A salon visit is one email with every service in it.
+  const visit = await loadVisitParts(supabase, booking);
+
   const { data: location } = booking.location_id
     ? await supabase
         .from("locations")
@@ -59,7 +64,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     process.env.PUBLIC_SITE_ORIGIN ||
     "https://skedjual.com";
 
-  const start = new Date(booking.starts_at);
+  const start = new Date(visit?.[0].starts_at ?? booking.starts_at);
   // Show the time in the business's own time zone (the server runs in UTC).
   const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
   const dateText = start.toLocaleDateString("en-US", {
@@ -88,13 +93,13 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       businessName: profile?.business_name || "Skedjual",
       businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
       customerName: booking.customer_name,
-      serviceName: service?.name || "your appointment",
+      serviceName: visit ? partNames(visit) : service?.name || "your appointment",
       dateText,
       monthShort,
       dayNumber,
       weekdayShort,
       timeText: service?.has_time === false ? "" : timeText,
-      durationMinutes: service?.has_duration === false ? undefined : booking.duration_minutes,
+      durationMinutes: service?.has_duration === false ? undefined : visit ? visit.reduce((sum, p) => sum + p.duration_minutes, 0) : booking.duration_minutes,
       bookingCode: booking.booking_code,
       ticketUrl,
       qrImageUrl: isLeadMeeting ? undefined : qrImageUrl,
@@ -112,7 +117,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     customerName: booking.customer_name,
     customerEmail: booking.customer_email,
     customerPhone: booking.customer_phone || "",
-    serviceName: service?.name || "an appointment",
+    serviceName: visit ? visitSummary(visit.map((p) => ({ name: p.name, staff: p.staff_name }))) : service?.name || "an appointment",
     dateText,
     timeText,
     bookingCode: booking.booking_code,
@@ -134,6 +139,21 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
     } catch {
       // ignore — owner notification is non-critical
     }
+  }
+
+  // In a visit, each person is told about their own services only.
+  if (visit) {
+    for (const share of await staffShares(supabase, booking.user_id, visit)) {
+      if (share.email === profile?.email) continue;
+      await sendAppEmail({
+        templateName: "new-booking-notification",
+        recipientEmail: share.email,
+        businessId: booking.user_id,
+        idempotencyKey: `booking-notify-staff-${booking.id}-${share.id}`,
+        templateData: { ...notifyData, serviceName: partNames(share.parts), timeText: new Date(share.parts[0].starts_at).toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }) },
+      }).catch(() => { /* staff notification is non-critical */ });
+    }
+    return { sent: result.success };
   }
 
   // Notify the assigned employee, if they have an email on file

@@ -22,14 +22,15 @@ export const Route = createFileRoute("/api/public/bookings/ticket")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: booking, error } = await supabaseAdmin
           .from("bookings")
-          .select("id, user_id, service_id, class_session_id, confirmation_token, status, starts_at, duration_minutes, staff_name, booking_code, notes, location_id, location_name, location_address")
+          .select("id, user_id, visit_id, service_id, class_session_id, confirmation_token, status, starts_at, duration_minutes, staff_name, booking_code, notes, location_id, location_name, location_address")
           .eq("id", bookingId)
           .maybeSingle();
         if (error) return reply({ error: "unavailable" }, 500);
         if (!booking || booking.confirmation_token !== token) return reply({ error: "not_found" }, 404);
 
         const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
-        const [profileRes, serviceRes, classRes, locationRes, leadMeetings] = await Promise.all([
+        const { loadVisitParts, partNames, partStaff } = await import("@/lib/email/visit.server");
+        const [profileRes, serviceRes, classRes, locationRes, leadMeetings, visit] = await Promise.all([
           supabaseAdmin
             .from("profiles")
             .select("business_name, email, logo_url, timezone, location_address, google_maps_url, studio_rules")
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/api/public/bookings/ticket")({
             ? supabaseAdmin.from("locations").select("name, address, maps_url").eq("id", booking.location_id).maybeSingle()
             : null,
           findLeadMeetings(supabaseAdmin, [booking]),
+          loadVisitParts(supabaseAdmin, booking),
         ]);
         if (profileRes.error || serviceRes?.error || classRes?.error || locationRes?.error) {
           return reply({ error: "unavailable" }, 500);
@@ -53,7 +55,10 @@ export const Route = createFileRoute("/api/public/bookings/ticket")({
         const service = serviceRes?.data;
         const location = locationRes?.data;
 
-        const start = new Date(booking.starts_at);
+        // A salon visit is one ticket: open while any of its services is.
+        const status = visit?.find((p) => p.status === "pending" || p.status === "confirmed")?.status ?? visit?.[0].status ?? booking.status;
+        const startsAt = visit?.[0].starts_at ?? booking.starts_at;
+        const start = new Date(startsAt);
         const timeZone = profile?.timezone || "Africa/Cairo";
         const hasSchedule = service?.has_schedule !== false;
         const rules = (profile?.studio_rules ?? {}) as { cancel_cutoff_hours?: unknown };
@@ -72,16 +77,16 @@ export const Route = createFileRoute("/api/public/bookings/ticket")({
             : null;
 
         const ticket: BookingTicket = {
-          status: booking.status,
-          serviceName: service?.name || classRes?.data?.name || "Your appointment",
+          status,
+          serviceName: visit ? partNames(visit) : service?.name || classRes?.data?.name || "Your appointment",
           dateText: hasSchedule
             ? start.toLocaleDateString("en-US", { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" })
             : "",
           timeText: hasSchedule && service?.has_time !== false
             ? start.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" })
             : "",
-          durationMinutes: service?.has_duration === false ? null : booking.duration_minutes,
-          staffName: booking.staff_name,
+          durationMinutes: service?.has_duration === false ? null : visit ? visit.reduce((sum, p) => sum + p.duration_minutes, 0) : booking.duration_minutes,
+          staffName: visit ? partStaff(visit) || null : booking.staff_name,
           location: place || null,
           mapsUrl,
           bookingCode: booking.booking_code,
@@ -91,8 +96,8 @@ export const Route = createFileRoute("/api/public/bookings/ticket")({
           showQr: !isLeadMeeting,
           cancel: getCancelState(
             {
-              status: booking.status,
-              startsAt: booking.starts_at,
+              status,
+              startsAt,
               hasSchedule,
               cutoffHours: booking.class_session_id ? Number(rules.cancel_cutoff_hours) || 0 : 0,
             },

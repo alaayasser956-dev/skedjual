@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Copy, MoreHorizontal, Pencil, Plus, Trash2, ChevronDown, ChevronRight, MapPin, ExternalLink, Check, Users, GripVertical } from "lucide-react";
+import { Copy, MoreHorizontal, Pencil, Plus, Trash2, ChevronDown, ChevronRight, MapPin, ExternalLink, Check, Users, GripVertical, ListPlus } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/currency";
 import { DEFAULT_TIMEZONE } from "@/lib/availability";
 import type { BusinessLocation, Service, ServiceCategory, StaffMember } from "@/lib/services";
 import { LocationDialog } from "@/components/LocationDialog";
+import { AddServicesDialog } from "@/components/salon/AddServicesDialog";
 import { ServiceForm, type ServiceFormTarget } from "@/components/ServiceForm";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { fetchEmployees, toStaffSnapshot, type Employee } from "@/lib/employees";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/dashboard/services")({
 });
 
 function ServicesPage() {
-  const { user, profile, businessId, allowedLocationIds } = useAuth();
+  const { user, profile, businessId, allowedLocationIds, isSalon } = useAuth();
   // A branch account runs its own branch: it can't add or delete branches, or change what others share.
   const canEditCategory = (c: ServiceCategory) =>
     !allowedLocationIds || (c.location_ids.length > 0 && c.location_ids.every((id) => allowedLocationIds.includes(id)));
@@ -38,6 +39,7 @@ function ServicesPage() {
   // Service form: null when closed
   const [form, setForm] = useState<ServiceFormTarget | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [addingMany, setAddingMany] = useState(false);
   const [openCats, setOpenCats] = useState<Record<string, boolean>>({});
   const toggleCat = (key: string) => setOpenCats((o) => ({ ...o, [key]: !o[key] }));
 
@@ -313,7 +315,10 @@ function ServicesPage() {
           <h1 className="text-2xl md:text-3xl xl:text-4xl font-semibold tracking-tight">Locations & services</h1>
           <p className="text-sm text-muted-foreground mt-1">What clients can book, and where.</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          {isSalon && (
+            <Button variant="outline" onClick={() => setAddingMany(true)} className="rounded-xl"><ListPlus className="mr-1 h-4 w-4" /> Add several</Button>
+          )}
           {!allowedLocationIds && (multiLocation || locations.length === 0) && (
             <Button variant="outline" onClick={openNewLocation} className="rounded-xl">
               <MapPin className="h-4 w-4 mr-1" /> New location
@@ -332,7 +337,8 @@ function ServicesPage() {
           <p className="font-medium">Nothing set up yet</p>
           <p className="text-sm text-muted-foreground mt-1">Add your first service. If you have a branch address, add it as a location.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button onClick={() => openNew()} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add service</Button>
+            {isSalon && <Button onClick={() => setAddingMany(true)} className="rounded-xl"><ListPlus className="mr-1 h-4 w-4" /> Add several</Button>}
+            <Button variant={isSalon ? "outline" : "default"} onClick={() => openNew()} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add service</Button>
             {!allowedLocationIds && <Button variant="outline" onClick={openNewLocation} className="rounded-xl"><MapPin className="h-4 w-4 mr-1" /> Add location</Button>}
           </div>
         </div>
@@ -532,6 +538,20 @@ function ServicesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {addingMany && (
+        <AddServicesDialog
+          bizId={bizId}
+          currency={currency}
+          timeZone={profile?.timezone || DEFAULT_TIMEZONE}
+          services={services}
+          locations={locations}
+          categories={categories}
+          employees={employees}
+          onClose={() => setAddingMany(false)}
+          onSaved={() => { setAddingMany(false); void load(); }}
+        />
+      )}
 
       {form && (
         <ServiceForm

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -23,6 +23,7 @@ import { BookingStatusBadge } from "@/components/BookingStatusBadge";
 import { StudioToday } from "@/components/studio/StudioToday";
 import { useBookingStatus } from "@/lib/use-booking-status";
 import { formatMoney } from "@/lib/currency";
+import { collapseVisits, visitSummary, type Visit } from "@/lib/salon";
 
 export const Route = createFileRoute("/dashboard/")({
   component: TodayPage,
@@ -47,6 +48,7 @@ interface BookingRow {
   service_id: string | null;
   location_id: string | null;
   created_at: string;
+  visit_id?: string | null;
 }
 
 interface ServiceRow {
@@ -95,7 +97,7 @@ function DashboardOverview() {
         fetchAllRows((from, to) =>
           supabase
             .from("bookings")
-            .select("id, customer_name, customer_email, customer_phone, client_ref, staff_name, duration_minutes, starts_at, status, service_id, location_id, created_at")
+            .select("id, customer_name, customer_email, customer_phone, client_ref, staff_name, duration_minutes, starts_at, status, service_id, location_id, created_at, visit_id")
             .eq("user_id", bizId)
             .order("starts_at", { ascending: false })
             .order("id")
@@ -123,8 +125,10 @@ function DashboardOverview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bizId]);
 
-  const changeStatus = async (b: BookingRow, status: "confirmed" | "completed") => {
-    if (await saveStatus(b.id, status)) setAllBookings((list) => list.map((x) => (x.id === b.id ? { ...x, status } : x)));
+  const changeStatus = async (b: Visit<BookingRow>, status: "confirmed" | "completed") => {
+    if (!(await saveStatus(b.id, status, b.visit_id))) return;
+    const changed = new Set(b.parts.map((p) => p.id));
+    setAllBookings((list) => list.map((x) => (changed.has(x.id) ? { ...x, status } : x)));
   };
 
   const serviceMap = useMemo(() => {
@@ -134,22 +138,22 @@ function DashboardOverview() {
   }, [services]);
 
   const allBookings = useMemo(() => {
-    if (locationFilter === "all") return rawBookings;
-    return rawBookings.filter((b) => {
+    // A salon visit counts once, whatever number of services it has.
+    const visits = collapseVisits(rawBookings);
+    if (locationFilter === "all") return visits;
+    return visits.filter((b) => {
       const loc = b.location_id ?? (b.service_id ? serviceMap.get(b.service_id)?.location_id ?? null : null);
       return loc === locationFilter;
     });
   }, [rawBookings, serviceMap, locationFilter]);
 
 
+  const earned = useCallback((b: Visit<BookingRow>) =>
+    b.status === "cancelled" ? 0 : b.parts.reduce((sum, p) => sum + ((p.service_id && serviceMap.get(p.service_id)?.price_cents) || 0), 0), [serviceMap]);
+
   const stats = useMemo(() => {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const earned = (b: BookingRow) => {
-      if (!b.service_id) return 0;
-      if (b.status === "cancelled") return 0;
-      return serviceMap.get(b.service_id)?.price_cents ?? 0;
-    };
     const upcoming = allBookings.filter((b) => new Date(b.starts_at) >= now && b.status !== "cancelled");
     const thisMonth = allBookings.filter((b) => new Date(b.created_at) >= monthStart);
     const revenueMonth = thisMonth.reduce((sum, b) => sum + earned(b), 0);
@@ -168,7 +172,7 @@ function DashboardOverview() {
       uniqueClients,
       avgBooking: allBookings.length ? Math.round(revenueTotal / allBookings.length) : 0,
     };
-  }, [allBookings, serviceMap]);
+  }, [allBookings, earned]);
 
   const dailySeries = useMemo(() => {
     const days: { date: string; label: string; bookings: number; revenue: number }[] = [];
@@ -190,17 +194,15 @@ function DashboardOverview() {
       const i = idx.get(key);
       if (i === undefined) return;
       days[i].bookings += 1;
-      if (b.status !== "cancelled" && b.service_id) {
-        days[i].revenue += (serviceMap.get(b.service_id)?.price_cents ?? 0) / 100;
-      }
+      days[i].revenue += earned(b) / 100;
     });
     return days;
-  }, [allBookings, serviceMap]);
+  }, [allBookings, earned]);
 
 
   const serviceBreakdown = useMemo(() => {
     const map = new Map<string, { name: string; bookings: number; revenue: number }>();
-    allBookings.forEach((b) => {
+    allBookings.flatMap((b) => b.parts).forEach((b) => {
       const s = b.service_id ? serviceMap.get(b.service_id) : null;
       const name = s?.name ?? "Other";
       const cur = map.get(name) ?? { name, bookings: 0, revenue: 0 };
@@ -220,19 +222,20 @@ function DashboardOverview() {
     const later = active.filter((b) => new Date(b.starts_at) > to);
     return {
       today: active.filter((b) => new Date(b.starts_at) >= from && new Date(b.starts_at) <= to),
-      next: open[0] as BookingRow | undefined,
+      next: open[0] as Visit<BookingRow> | undefined,
       pending: active.filter((b) => b.status === "pending" && new Date(b.starts_at) >= from),
       later,
     };
   }, [allBookings, now]);
 
   const hasTime = (b: BookingRow) => (b.service_id ? serviceMap.get(b.service_id)?.has_time !== false : true);
-  const what = (b: BookingRow) =>
+  const what = (b: Visit<BookingRow>) =>
+    b.parts.length > 1 ? visitSummary(b.parts.map((p) => ({ name: (p.service_id && serviceMap.get(p.service_id)?.name) || "Service", staff: p.staff_name }))) :
     [b.service_id && serviceMap.get(b.service_id)?.name, b.staff_name && `with ${b.staff_name}`].filter(Boolean).join(" ") || "No service";
   /** Opens that booking, for people who may see the Bookings page. */
   const bookingLink = (b: BookingRow, className: string, children: ReactNode) =>
     canManage ? <Link to="/dashboard/bookings" search={{ booking: b.id }} className={className}>{children}</Link> : <div className={className}>{children}</div>;
-  const row = (b: BookingRow, when: string, action?: ReactNode, day?: string) => (
+  const row = (b: Visit<BookingRow>, when: string, action?: ReactNode, day?: string) => (
     <div key={b.id} className="flex items-center gap-2 pr-4 transition-colors hover:bg-secondary/40 sm:pr-5">
       {bookingLink(b, "flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 sm:gap-4 sm:pl-5", (
         <>

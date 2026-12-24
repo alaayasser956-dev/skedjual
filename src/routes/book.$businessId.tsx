@@ -5,7 +5,6 @@ import { publicSupabase as supabase } from "@/lib/data-client";
 import { isDemoBookingPage } from "@/lib/demo/demo-mode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ShaderBackground } from "@/components/ShaderBackground";
@@ -13,10 +12,12 @@ import { format, addDays, startOfDay } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 import { toast } from "sonner";
 import { formatMoney } from "@/lib/currency";
-import { generateDaySlots, peakLoad, nowIn, DEFAULT_TIMEZONE, DEFAULT_WORKING_HOURS, type BusyBlock, type WorkingHours } from "@/lib/availability";
+import { generateDaySlots, peakLoad, nowIn, timeZoneLabel, DEFAULT_TIMEZONE, DEFAULT_WORKING_HOURS, type BusyBlock, type WorkingHours } from "@/lib/availability";
 import { BookingQRCode, encodeBookingQR } from "@/components/BookingQRCode";
 import { BookingStage, BookingProgress } from "@/components/booking/BookingStage";
 import { StudioTimetable } from "@/components/studio/StudioTimetable";
+import { PhoneInput, fullPhone } from "@/components/booking/PhoneInput";
+import { SalonBooking } from "@/components/booking/SalonBooking";
 import { LeadForm } from "@/components/booking/LeadForm";
 import { parseLeadQuestions, parsePageMode, type PublicLeadForm } from "@/lib/lead-form";
 import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templates";
@@ -24,12 +25,6 @@ import { parseBookingTemplate, type BookingTemplate } from "@/lib/booking-templa
 /** Plain UTC ISO string (zoned dates would otherwise print with an offset). */
 function utcIso(date: Date) {
   return new Date(date.getTime()).toISOString();
-}
-
-/** "Africa/Cairo" -> "Cairo time" for the note under the times. */
-function timeZoneLabel(timeZone: string) {
-  const city = timeZone.split("/").pop()?.replace(/_/g, " ");
-  return city ? `${city} time` : timeZone;
 }
 
 export const Route = createFileRoute("/book/$businessId")({
@@ -99,68 +94,6 @@ interface Profile {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const COUNTRY_CODES: { code: string; flag: string; name: string }[] = [
-  { code: "+20", flag: "🇪🇬", name: "Egypt" },
-  { code: "+1", flag: "🇺🇸", name: "USA / Canada" },
-  { code: "+44", flag: "🇬🇧", name: "United Kingdom" },
-  { code: "+61", flag: "🇦🇺", name: "Australia" },
-  { code: "+91", flag: "🇮🇳", name: "India" },
-  { code: "+971", flag: "🇦🇪", name: "UAE" },
-  { code: "+966", flag: "🇸🇦", name: "Saudi Arabia" },
-  { code: "+33", flag: "🇫🇷", name: "France" },
-  { code: "+49", flag: "🇩🇪", name: "Germany" },
-  { code: "+34", flag: "🇪🇸", name: "Spain" },
-  { code: "+39", flag: "🇮🇹", name: "Italy" },
-  { code: "+31", flag: "🇳🇱", name: "Netherlands" },
-  { code: "+351", flag: "🇵🇹", name: "Portugal" },
-  { code: "+353", flag: "🇮🇪", name: "Ireland" },
-  { code: "+46", flag: "🇸🇪", name: "Sweden" },
-  { code: "+47", flag: "🇳🇴", name: "Norway" },
-  { code: "+45", flag: "🇩🇰", name: "Denmark" },
-  { code: "+358", flag: "🇫🇮", name: "Finland" },
-  { code: "+41", flag: "🇨🇭", name: "Switzerland" },
-  { code: "+43", flag: "🇦🇹", name: "Austria" },
-  { code: "+32", flag: "🇧🇪", name: "Belgium" },
-  { code: "+30", flag: "🇬🇷", name: "Greece" },
-  { code: "+90", flag: "🇹🇷", name: "Turkey" },
-  { code: "+7", flag: "🇷🇺", name: "Russia" },
-  { code: "+48", flag: "🇵🇱", name: "Poland" },
-  { code: "+420", flag: "🇨🇿", name: "Czechia" },
-  { code: "+972", flag: "🇮🇱", name: "Israel" },
-  { code: "+962", flag: "🇯🇴", name: "Jordan" },
-  { code: "+961", flag: "🇱🇧", name: "Lebanon" },
-  { code: "+974", flag: "🇶🇦", name: "Qatar" },
-  { code: "+965", flag: "🇰🇼", name: "Kuwait" },
-  { code: "+973", flag: "🇧🇭", name: "Bahrain" },
-  { code: "+968", flag: "🇴🇲", name: "Oman" },
-  { code: "+212", flag: "🇲🇦", name: "Morocco" },
-  { code: "+27", flag: "🇿🇦", name: "South Africa" },
-  { code: "+234", flag: "🇳🇬", name: "Nigeria" },
-  { code: "+254", flag: "🇰🇪", name: "Kenya" },
-  { code: "+52", flag: "🇲🇽", name: "Mexico" },
-  { code: "+55", flag: "🇧🇷", name: "Brazil" },
-  { code: "+54", flag: "🇦🇷", name: "Argentina" },
-  { code: "+56", flag: "🇨🇱", name: "Chile" },
-  { code: "+57", flag: "🇨🇴", name: "Colombia" },
-  { code: "+51", flag: "🇵🇪", name: "Peru" },
-  { code: "+81", flag: "🇯🇵", name: "Japan" },
-  { code: "+82", flag: "🇰🇷", name: "South Korea" },
-  { code: "+86", flag: "🇨🇳", name: "China" },
-  { code: "+852", flag: "🇭🇰", name: "Hong Kong" },
-  { code: "+886", flag: "🇹🇼", name: "Taiwan" },
-  { code: "+65", flag: "🇸🇬", name: "Singapore" },
-  { code: "+60", flag: "🇲🇾", name: "Malaysia" },
-  { code: "+66", flag: "🇹🇭", name: "Thailand" },
-  { code: "+62", flag: "🇮🇩", name: "Indonesia" },
-  { code: "+63", flag: "🇵🇭", name: "Philippines" },
-  { code: "+84", flag: "🇻🇳", name: "Vietnam" },
-  { code: "+92", flag: "🇵🇰", name: "Pakistan" },
-  { code: "+880", flag: "🇧🇩", name: "Bangladesh" },
-  { code: "+64", flag: "🇳🇿", name: "New Zealand" },
-];
-
-const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
-
 interface StaffMember {
   id: string;
   name: string;
@@ -209,6 +142,7 @@ function PublicBookingPage() {
   const [pageDark, setPageDark] = useState(false);
   const [template, setTemplate] = useState<BookingTemplate>("classic");
   const [studio, setStudio] = useState<{ cutoff: number; requirePackage: boolean } | null>(null);
+  const [salon, setSalon] = useState(false);
   const [leadForm, setLeadForm] = useState<PublicLeadForm | null>(null);
   const [view, setView] = useState<"book" | "lead">("book");
 
@@ -287,6 +221,9 @@ function PublicBookingPage() {
       const { data: studioInfo } = await supabase.rpc("get_studio_public_info", { p_business_id: prof.id });
       const info = (studioInfo as unknown as Array<{ is_studio: boolean; cancel_cutoff_hours: number; require_package: boolean }> | null)?.[0];
       setStudio(info?.is_studio ? { cutoff: info.cancel_cutoff_hours ?? 0, requirePackage: !!info.require_package } : null);
+      // Skedjual Salon businesses take several services in one visit.
+      const { data: isSalon } = await supabase.rpc("get_salon_public_info", { p_business_id: prof.id });
+      setSalon(isSalon === true);
       // Lead form (only returned when the platform admin enabled it for this business).
       const { data: leadRows } = await supabase.rpc("get_lead_form_for_business", { p_business_id: prof.id });
       const lf = (leadRows as unknown as Array<Record<string, unknown>> | null)?.[0];
@@ -362,12 +299,11 @@ function PublicBookingPage() {
     if (!service || !slot || !profile) return;
 
     // Validate phone: country code chosen from picker, local number required.
-    const localDigits = phone.replace(/\D/g, "");
-    if (localDigits.length < 5 || localDigits.length > 15) {
+    const normalizedPhone = fullPhone(countryCode, phone);
+    if (!normalizedPhone) {
       toast.error("Please enter a valid phone number.");
       return;
     }
-    const normalizedPhone = `${countryCode}${localDigits}`;
 
     setSubmitting(true);
 
@@ -534,7 +470,7 @@ function PublicBookingPage() {
             </div>
           )}
           <h1 className="text-3xl font-semibold tracking-tight">{businessName}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{showLead ? "Leave your details and our team will get in touch." : studio ? "Pick a class to book your spot." : "Pick a service, then a time."}</p>
+          <p className="text-muted-foreground mt-1 text-sm">{showLead ? "Leave your details and our team will get in touch." : studio ? "Pick a class to book your spot." : salon ? "Pick one or more services, then a time." : "Pick a service, then a time."}</p>
         </div>
 
         {leadForm?.page_mode === "both" && (
@@ -558,6 +494,8 @@ function PublicBookingPage() {
           <LeadForm businessId={profile.id} form={leadForm} services={services} locations={locations} capacity={profile.slot_capacity} interval={profile.slot_interval_minutes} />
         ) : studio ? (
           <StudioTimetable businessId={profile.id} showCodes={profile.show_booking_codes} requirePackage={studio.requirePackage} cancelCutoffHours={studio.cutoff} />
+        ) : salon ? (
+          <SalonBooking business={profile} services={services} locations={locations} categories={categories} timeZone={timeZone} template={template} />
         ) : (<>
         <BookingProgress
           step={step}
@@ -924,42 +862,7 @@ function PublicBookingPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="cp">Phone</Label>
-              <div className="flex gap-2">
-                <Select value={countryCode} onValueChange={setCountryCode}>
-                  <SelectTrigger className="rounded-xl w-[120px] shrink-0 [&>span]:line-clamp-none">
-                    <SelectValue>
-                      {(() => {
-                        const c = COUNTRY_CODES.find((x) => x.code === countryCode);
-                        return c ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className="text-lg leading-none" style={{ fontFamily: EMOJI_FONT }}>{c.flag}</span>
-                            <span className="font-medium">{c.code}</span>
-                          </span>
-                        ) : countryCode;
-                      })()}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent className="max-h-72">
-                    {COUNTRY_CODES.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        <span className="flex items-center gap-2">
-                          <span className="text-lg leading-none" style={{ fontFamily: EMOJI_FONT }}>{c.flag}</span>
-                          <span className="font-medium w-12">{c.code}</span>
-                          <span className="text-muted-foreground text-sm">{c.name}</span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Input
-                  id="cp"
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="rounded-xl flex-1"
-                />
-              </div>
+              <PhoneInput id="cp" code={countryCode} onCode={setCountryCode} phone={phone} onPhone={setPhone} />
             </div>
 
             <div className="space-y-2">
