@@ -44,7 +44,9 @@ export function LeadMeetingPicker({ businessId, services, locations, capacity, i
       return Object.fromEntries((data ?? []).map((r: { starts_at: string; taken_count: number }) => [new Date(r.starts_at).getTime(), Number(r.taken_count)]));
     },
   }, queryClient);
-  const slots = service && ready ? generateDaySlots(date, hours, Math.max(1, service.slot_interval_minutes ?? interval), service.duration_minutes) : [];
+  // The database's check for form meetings refuses days that close at midnight, so none are offered.
+  const closesAtMidnight = hours[date.getDay().toString()]?.close === "00:00";
+  const slots = service && ready && !closesAtMidnight ? generateDaySlots(date, hours, Math.max(1, service.slot_interval_minutes ?? interval), service.duration_minutes) : [];
   const serviceLabel = (s: MeetingService) => [s.name, locations.find((l) => l.id === s.location_id)?.name].filter(Boolean).join(" · ");
   return <div className="space-y-5">
     <div className="space-y-2">

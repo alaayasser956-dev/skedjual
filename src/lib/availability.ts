@@ -44,6 +44,7 @@ export const DAY_LABELS = [
 
 /**
  * Returns slot start times within [day open, day close - service duration].
+ * Closing at 00:00 means the end of that day, as in the salon rules in the database.
  * Opening hours are read on the business's clock when `timeZone` is given,
  * whatever the visitor's phone is set to; otherwise on the device's clock.
  */
@@ -64,7 +65,7 @@ export function generateDaySlots(
   const open = new TZDate(date.getTime(), date.timeZone!);
   open.setHours(oh, om, 0, 0);
   const close = new TZDate(date.getTime(), date.timeZone!);
-  close.setHours(ch, cm, 0, 0);
+  close.setHours(ch === 0 && cm === 0 ? 24 : ch, cm, 0, 0);
 
   const slots: Date[] = [];
   const now = new Date();

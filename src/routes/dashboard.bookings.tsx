@@ -27,6 +27,7 @@ import { BookingQRCode, encodeBookingQR } from "@/components/BookingQRCode";
 import { LEAD_MEETING_NOTE } from "@/lib/booking-ticket";
 import { useServerFn } from "@tanstack/react-start";
 import { sendBookingReminder, sendBookingCancellation } from "@/lib/booking-emails.functions";
+import { whatsAppNumber } from "@/lib/phone";
 import { demoAware, isDemoDashboard } from "@/lib/demo/demo-mode";
 import { demoActions } from "@/lib/demo/mock-supabase";
 
@@ -77,6 +78,7 @@ interface ServiceLite {
   category_id?: string | null;
   has_duration?: boolean;
   has_time?: boolean;
+  has_schedule?: boolean;
   staff_members?: StaffMemberLite[] | null;
 }
 
@@ -129,7 +131,7 @@ function BookingsPage() {
         .order("starts_at", { ascending: false }).order("id").range(from, to));
     setBookings((data ?? []) as unknown as Booking[]);
 
-    const { data: svcs } = await supabase.from("services").select("id, name, duration_minutes, has_duration, has_time, staff_members, location_id, category_id").eq("user_id", bizId);
+    const { data: svcs } = await supabase.from("services").select("id, name, duration_minutes, has_duration, has_time, has_schedule, staff_members, location_id, category_id").eq("user_id", bizId);
     setServices((svcs ?? []) as unknown as ServiceLite[]);
     const { data: locs } = await supabase.from("locations").select("id, name").eq("user_id", bizId).order("name");
     setLocations((locs ?? []) as unknown as LocationLite[]);
@@ -156,19 +158,19 @@ function BookingsPage() {
 
   const sendCancellationWhatsApp = (b: Entry) => {
     if (!b.customer_phone) return;
-    const phone = b.customer_phone.replace(/\D/g, "");
+    const phone = whatsAppNumber(b.customer_phone);
     if (!phone) return;
     const biz = profile?.business_name || "We";
-    const when = format(new Date(b.starts_at), "EEE, MMM d 'at' h:mm a");
+    const when = whenText(b);
     const svc = bookedName(b);
     const lines = [
       `Hi ${b.customer_name}, this is ${biz}.`,
       ``,
-      `Your appointment on ${when}${svc ? ` for ${svc}` : ""} has been cancelled.`,
+      `Your appointment${when ? ` on ${when}` : ""}${svc ? ` for ${svc}` : ""} has been cancelled.`,
       profile?.show_booking_codes && b.booking_code ? `Reference: ${b.booking_code}` : null,
       ``,
       `Reply here if you'd like to reschedule.`,
-    ].filter(Boolean).join("\n");
+    ].filter((line) => line !== null).join("\n");
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines)}`;
     const a = document.createElement("a");
     a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
@@ -208,7 +210,7 @@ function BookingsPage() {
           invalid_email: `${b.customer_email} is not a valid email address.`,
           cancelled: "This booking is cancelled.",
           turned_off: "Email reminders are turned off for your account.",
-          forbidden: "Only the business owner can send reminders for this booking.",
+          forbidden: "You don't have access to send reminders for this booking.",
           not_found: "This booking has no customer email.",
         };
         toast.error(why[res?.reason ?? ""] ?? `Could not send reminder${res?.reason ? `: ${res.reason}` : ""}`);
@@ -227,7 +229,7 @@ function BookingsPage() {
 
   const buildWhatsAppText = (b: Entry, kind: "confirmation" | "reminder") => {
     const biz = profile?.business_name || "We";
-    const when = format(new Date(b.starts_at), "EEE, MMM d 'at' h:mm a");
+    const when = whenText(b);
     const svc = bookedName(b);
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const ticketUrl = `${origin}/ticket?b=${b.id}&t=${b.confirmation_token}`;
@@ -238,16 +240,16 @@ function BookingsPage() {
     return [
       header,
       ``,
-      `Date: ${when}`,
+      when ? `Date: ${when}` : null,
       svc ? `${b.class_session_id ? "Class" : "Service"}: ${svc}` : null,
-      `Duration: ${b.duration_minutes} min`,
+      services.find((s) => s.id === b.service_id)?.has_duration === false ? null : `Duration: ${b.duration_minutes} min`,
       profile?.show_booking_codes && b.booking_code ? `Reference: ${b.booking_code}` : null,
       ``,
       isLeadMeeting(b) ? `View your booking:` : `View your booking & check-in QR:`,
       ticketUrl,
       ``,
       footer,
-    ].filter(Boolean).join("\n");
+    ].filter((line) => line !== null).join("\n");
   };
 
   const openWhatsApp = (b: Entry, kind: "confirmation" | "reminder") => {
@@ -255,7 +257,7 @@ function BookingsPage() {
       toast.error("This booking has no phone number.");
       return;
     }
-    const phone = b.customer_phone.replace(/\D/g, "");
+    const phone = whatsAppNumber(b.customer_phone);
     if (!phone) {
       toast.error("Phone number is invalid.");
       return;
@@ -276,6 +278,13 @@ function BookingsPage() {
 
   const serviceName = (id: string | null) => services.find((s) => s.id === id)?.name;
   /** What the booking is for: a service, or a class in a studio. */
+  /** The date and time for a WhatsApp message, or "" for a service without a date. */
+  const whenText = (b: Entry) => {
+    const service = services.find((s) => s.id === b.service_id);
+    if (service?.has_schedule === false) return "";
+    return format(new Date(b.starts_at), service?.has_time === false ? "EEE, MMM d" : "EEE, MMM d 'at' h:mm a");
+  };
+
   const bookedName = (b: Entry) =>
     b.parts.length > 1 ? joinNames(b.parts.map((p) => serviceName(p.service_id) ?? "Service")) : serviceName(b.service_id) ?? b.class_sessions?.name;
   /** The same, with who does it. */
@@ -355,7 +364,7 @@ function BookingsPage() {
   const bookingCard = (b: Entry) => {
     const at = new Date(b.starts_at);
     const service = services.find((x) => x.id === b.service_id);
-    const hasTime = service?.has_time !== false;
+    const hasTime = service?.has_time !== false && service?.has_schedule !== false;
     return (
       <div key={b.id} className={`glass-strong rounded-2xl p-4 md:px-5 ${b.status === "cancelled" ? "opacity-70" : ""}`}>
         <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-3 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:items-center">

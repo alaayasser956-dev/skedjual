@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ShaderBackground } from "@/components/ShaderBackground";
-import { format, addDays, startOfDay } from "date-fns";
+import { format, addDays, addMinutes, startOfDay } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 import { toast } from "sonner";
 import { formatMoney } from "@/lib/currency";
@@ -16,7 +16,8 @@ import { generateDaySlots, peakLoad, nowIn, timeZoneLabel, DEFAULT_TIMEZONE, DEF
 import { BookingQRCode, encodeBookingQR } from "@/components/BookingQRCode";
 import { BookingStage, BookingProgress } from "@/components/booking/BookingStage";
 import { StudioTimetable } from "@/components/studio/StudioTimetable";
-import { PhoneInput, fullPhone } from "@/components/booking/PhoneInput";
+import { PhoneInput } from "@/components/booking/PhoneInput";
+import { fullPhone } from "@/lib/phone";
 import { SalonBooking } from "@/components/booking/SalonBooking";
 import { LeadForm } from "@/components/booking/LeadForm";
 import { parseLeadQuestions, parsePageMode, type PublicLeadForm } from "@/lib/lead-form";
@@ -327,7 +328,8 @@ function PublicBookingPage() {
       customer_name: name,
       customer_email: email,
       customer_phone: normalizedPhone,
-      starts_at: utcIso(noSchedule ? new Date() : slot),
+      // Bookings must start in the future, so one without a date is saved a few minutes from now.
+      starts_at: utcIso(noSchedule ? addMinutes(new Date(), 5) : slot),
       duration_minutes: service.duration_minutes,
       notes: notes || null,
       status: "pending",
@@ -405,8 +407,10 @@ function PublicBookingPage() {
 
   const allLocations = locations;
   const hasLocations = allLocations.length > 0;
+  // A service without a location is offered at every one of them.
+  const servicesAt = (locationId: string) => services.filter((s) => !s.location_id || s.location_id === locationId);
   const visibleServices = selectedLocation
-    ? services.filter((s) => s.location_id === selectedLocation.id)
+    ? servicesAt(selectedLocation.id)
     : hasLocations
       ? services.filter((s) => !s.location_id)
       : services;
@@ -582,7 +586,7 @@ function PublicBookingPage() {
             >
               Book another appointment
             </button>
-            {bookingId && confirmToken && !cancelled && (
+            {bookingId && confirmToken && !cancelled && !isDemoBookingPage() && (
               <button
                 type="button"
                 disabled={cancelling}
@@ -633,8 +637,7 @@ function PublicBookingPage() {
                   setService(null);
                   setSelectedCategoryId(null);
                   setSelectedStaff(null);
-                  const locationServices = services.filter((candidate) => candidate.location_id === l.id);
-                  setStep(locationServices.some((candidate) => !!candidate.category_id) ? "category" : "service");
+                  setStep(servicesAt(l.id).some((candidate) => !!candidate.category_id) ? "category" : "service");
                 }}
                 className="w-full text-left glass-strong rounded-2xl p-5 hover:ring-glow transition-all"
               >
@@ -796,14 +799,16 @@ function PublicBookingPage() {
             {service.has_time === false ? (() => {
               const d = addDays(startOfDay(nowIn(timeZone)), day);
               const open = !!effectiveHours[d.getDay().toString()]?.enabled;
-              const noon = new TZDate(d.getTime(), timeZone); noon.setHours(12, 0, 0, 0);
+              // Saved at noon; for today after noon, at the end of the day, because bookings must start in the future.
+              const dateOnly = new TZDate(d.getTime(), timeZone); dateOnly.setHours(12, 0, 0, 0);
+              if (dateOnly.getTime() <= Date.now() + 5 * 60_000) dateOnly.setHours(23, 59, 0, 0);
               const full = dayCount >= capacity;
               return (
                 <div className="mt-4 text-center space-y-3">
                   <p className="text-sm text-muted-foreground">{format(d, "EEEE, MMMM d")}</p>
                   <Button
                     disabled={!open || full}
-                    onClick={() => { setSlot(noon); setStep("details"); }}
+                    onClick={() => { setSlot(dateOnly); setStep("details"); }}
                     className="rounded-xl bg-gradient-primary text-primary-foreground hover:opacity-90"
                   >
                     {!open ? "Closed on this day" : full ? "Fully booked" : "Continue with this date"}

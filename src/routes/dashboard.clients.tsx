@@ -17,6 +17,7 @@ import { ClientStudioPanel } from "@/components/studio/ClientStudioPanel";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/currency";
+import { whatsAppNumber } from "@/lib/phone";
 import { format } from "date-fns";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
@@ -850,8 +851,7 @@ function SendWhatsAppDialog({
   const toggleAll = () => { setSelected((s) => { const n = new Set(s); if (allVisibleSelected) list.forEach((c) => n.delete(c.key)); else list.forEach((c) => n.add(c.key)); return n; }); };
 
   const selectedClients = () => withPhone.filter((c) => selected.has(c.key));
-  const normalize = (p: string) => p.replace(/[^\d]/g, "");
-  const whatsAppUrl = (phone: string) => `https://wa.me/${normalize(phone)}?text=${encodeURIComponent(message.trim())}`;
+  const whatsAppUrl = (phone: string) => `https://wa.me/${whatsAppNumber(phone)}?text=${encodeURIComponent(message.trim())}`;
 
   const openOne = (email: string, phone: string) => {
     if (!message.trim()) { toast.error("Type a message first."); return; }
@@ -871,9 +871,11 @@ function SendWhatsAppDialog({
 
     for (const client of targets) {
       const phone = client.phone ?? "";
-      if (!normalize(phone)) continue;
-      const w = window.open(whatsAppUrl(phone), "_blank", "noopener,noreferrer");
+      if (!whatsAppNumber(phone)) continue;
+      // With "noopener" the browser always returns null, which looks like a blocked tab, so the link back is cut here instead.
+      const w = window.open(whatsAppUrl(phone), "_blank");
       if (!w) break;
+      w.opener = null;
       openedEmails.push(client.key);
     }
 

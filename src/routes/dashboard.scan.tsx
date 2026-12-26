@@ -60,6 +60,7 @@ function ScanPage() {
   }, []);
 
   const startScanner = async () => {
+    lastDecodeRef.current = "";
     setResult(null);
     if (scannerRef.current) {
       try { await scannerRef.current.stop(); } catch { /* ignore */ }
