@@ -21,6 +21,7 @@ import { whatsAppNumber } from "@/lib/phone";
 import { format } from "date-fns";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { bizDate } from "@/lib/business-clock";
 
 export const Route = createFileRoute("/dashboard/clients")({
   component: ClientsPage,
@@ -87,8 +88,8 @@ function exportClientsCSV(clients: Client[], currency: string) {
     String(c.totalBookings),
     (c.totalSpendCents / 100).toFixed(2),
     currency,
-    c.bookings.length ? format(new Date(c.firstVisit), "yyyy-MM-dd") : "",
-    c.bookings.length ? format(new Date(c.lastVisit), "yyyy-MM-dd") : "",
+    c.bookings.length ? format(bizDate(c.firstVisit), "yyyy-MM-dd") : "",
+    c.bookings.length ? format(bizDate(c.lastVisit), "yyyy-MM-dd") : "",
     c.imported ? "yes" : "no",
   ]);
   const csv = [headers, ...rows].map((r) => r.map(csvEscape).join(",")).join("\n");
@@ -96,7 +97,7 @@ function exportClientsCSV(clients: Client[], currency: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `clients-${format(new Date(), "yyyy-MM-dd")}.csv`;
+  a.download = `clients-${format(bizDate(), "yyyy-MM-dd")}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -187,7 +188,7 @@ function ClientsPage() {
   const clients: Client[] = useMemo(() => {
     const map = new Map<string, Client>();
     const byEmail = new Map<string, string>();
-    const now = new Date().toISOString();
+    const now = bizDate().toISOString();
 
     // One profile per stored client record
     for (const ic of imported) {
@@ -217,8 +218,8 @@ function ClientsPage() {
         existing.bookings.push(b);
         if (counts) existing.totalSpendCents += price;
         if (!existing.phone && b.customer_phone) existing.phone = b.customer_phone;
-        if (new Date(b.starts_at) > new Date(existing.lastVisit)) existing.lastVisit = b.starts_at;
-        if (new Date(b.starts_at) < new Date(existing.firstVisit)) existing.firstVisit = b.starts_at;
+        if (Date.parse(b.starts_at) > Date.parse(existing.lastVisit)) existing.lastVisit = b.starts_at;
+        if (Date.parse(b.starts_at) < Date.parse(existing.firstVisit)) existing.firstVisit = b.starts_at;
       } else {
         map.set(key, {
           key,
@@ -266,8 +267,8 @@ function ClientsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const from = fromDate ? new Date(fromDate).getTime() : null;
-    const to = toDate ? new Date(toDate).getTime() + 24 * 60 * 60 * 1000 - 1 : null;
+    const from = fromDate ? bizDate(fromDate).getTime() : null;
+    const to = toDate ? bizDate(toDate).getTime() + 24 * 60 * 60 * 1000 - 1 : null;
 
     let list = clients.filter((c) => {
       if (q) {
@@ -281,7 +282,7 @@ function ClientsPage() {
       }
       if (from !== null || to !== null) {
         const inRange = c.bookings.some((b) => {
-          const t = new Date(b.starts_at).getTime();
+          const t = Date.parse(b.starts_at);
           if (from !== null && t < from) return false;
           if (to !== null && t > to) return false;
           return true;
@@ -308,13 +309,13 @@ function ClientsPage() {
 
     list = [...list].sort((a, b) => {
       switch (sortBy) {
-        case "oldest": return new Date(a.firstVisit).getTime() - new Date(b.firstVisit).getTime();
+        case "oldest": return Date.parse(a.firstVisit) - Date.parse(b.firstVisit);
         case "most_bookings": return b.totalBookings - a.totalBookings;
         case "fewest_bookings": return a.totalBookings - b.totalBookings;
         case "name": return a.name.localeCompare(b.name);
         case "top_spender": return b.totalSpendCents - a.totalSpendCents;
         case "recent":
-        default: return new Date(b.lastVisit).getTime() - new Date(a.lastVisit).getTime();
+        default: return Date.parse(b.lastVisit) - Date.parse(a.lastVisit);
       }
     });
     return list;
@@ -611,7 +612,7 @@ function ClientsPage() {
                       <Stat label="Client ID" value={c.clientId} mono />
                       <Stat label="Bookings" value={String(c.totalBookings)} />
                       <Stat label="Total spend" value={formatMoney(c.totalSpendCents, currency)} />
-                      <Stat label="Last visit" value={c.bookings.length ? format(new Date(c.lastVisit), "MMM d, yyyy") : "—"} />
+                      <Stat label="Last visit" value={c.bookings.length ? format(bizDate(c.lastVisit), "MMM d, yyyy") : "—"} />
                     </div>
 
                     {(serviceBreakdown.get(c.key)?.length ?? 0) > 0 && (
@@ -665,7 +666,7 @@ function ClientsPage() {
                               )}
                             </div>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              {format(new Date(b.starts_at), "EEE, MMM d, yyyy · h:mm a")} · with {b.staff_name || "Anyone"}
+                              {format(bizDate(b.starts_at), "EEE, MMM d, yyyy · h:mm a")} · with {b.staff_name || "Anyone"}
                             </p>
 
                             {b.notes && <p className="text-xs text-muted-foreground italic mt-1">"{b.notes}"</p>}

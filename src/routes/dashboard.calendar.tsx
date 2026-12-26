@@ -20,6 +20,7 @@ import { supabase } from "@/lib/data-client";
 import { fetchEmployees, type Employee } from "@/lib/employees";
 import { collapseVisits, layoutLanes, lengthLabel, type Visit } from "@/lib/salon";
 import { useBookingStatus } from "@/lib/use-booking-status";
+import { bizDate, fromPicker, toPicker } from "@/lib/business-clock";
 
 export const Route = createFileRoute("/dashboard/calendar")({
   validateSearch: (s: Record<string, unknown>): { date?: string } => (typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
@@ -47,8 +48,8 @@ function CalendarPage() {
   const currency = profile?.currency ?? "USD";
   const params = Route.useSearch();
   const navigate = Route.useNavigate();
-  const dayKey = params.date ?? format(new Date(), "yyyy-MM-dd");
-  const day = useMemo(() => startOfDay(new Date(`${dayKey}T12:00`)), [dayKey]);
+  const dayKey = params.date ?? format(bizDate(), "yyyy-MM-dd");
+  const day = useMemo(() => startOfDay(bizDate(`${dayKey}T12:00`)), [dayKey]);
   const [rows, setRows] = useState<Row[]>([]);
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [team, setTeam] = useState<Employee[]>([]);
@@ -61,7 +62,7 @@ function CalendarPage() {
   const [form, setForm] = useState<{ visit?: Visit<Row>; start?: { at?: Date; staffId?: string } } | null>(null);
   const [cancelling, setCancelling] = useState<Visit<Row> | null>(null);
   const [version, setVersion] = useState(0);
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => bizDate());
   const scroller = useRef<HTMLDivElement>(null);
   const saveStatus = useBookingStatus();
   const sendCancellation = useServerFn(sendBookingCancellation);
@@ -88,7 +89,7 @@ function CalendarPage() {
       const cols = "id, visit_id, customer_name, customer_email, customer_phone, starts_at, duration_minutes, status, notes, service_id, staff_id, staff_name, location_id";
       // From the evening before, so a visit that runs past midnight still shows.
       const { data } = await supabase.from("bookings").select(cols).eq("user_id", bizId)
-        .gte("starts_at", new Date(day.getTime() - 8 * 3_600_000).toISOString()).lt("starts_at", addDays(day, 1).toISOString()).order("starts_at").order("id");
+        .gte("starts_at", bizDate(day.getTime() - 8 * 3_600_000).toISOString()).lt("starts_at", addDays(day, 1).toISOString()).order("starts_at").order("id");
       if (stale) return;
       setRows((data ?? []) as unknown as Row[]);
       setLoadedDay(dayKey);
@@ -98,8 +99,8 @@ function CalendarPage() {
 
   // New online bookings show up without a refresh.
   useEffect(() => {
-    const tick = window.setInterval(() => { setNow(new Date()); if (document.visibilityState === "visible") reload(); }, 60_000);
-    const onVisible = () => { if (document.visibilityState === "visible") { setNow(new Date()); reload(); } };
+    const tick = window.setInterval(() => { setNow(bizDate()); if (document.visibilityState === "visible") reload(); }, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") { setNow(bizDate()); reload(); } };
     document.addEventListener("visibilitychange", onVisible);
     return () => { window.clearInterval(tick); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
@@ -148,11 +149,11 @@ function CalendarPage() {
 
   if (!authLoading && !isSalon) return <Navigate to="/dashboard" replace />;
 
-  const goTo = (d: Date) => { setPicking(false); void navigate({ search: isSameDay(d, new Date()) ? {} : { date: format(d, "yyyy-MM-dd") }, replace: true }); };
+  const goTo = (d: Date) => { setPicking(false); void navigate({ search: isSameDay(d, bizDate()) ? {} : { date: format(d, "yyyy-MM-dd") }, replace: true }); };
   const tapSlot = (e: MouseEvent<HTMLElement>, staffId: string) => {
     // A keyboard press has no position; the form then starts without a time.
     const min = e.detail === 0 ? null : from * 60 + Math.floor((((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60) / STEP) * STEP;
-    const at = new Date(day);
+    const at = bizDate(day);
     if (min !== null) at.setHours(0, min, 0, 0);
     setForm({ start: { staffId: staffId === UNASSIGNED ? undefined : staffId, ...(min !== null ? { at } : {}) } });
   };
@@ -182,11 +183,11 @@ function CalendarPage() {
             <Button variant="ghost" size="icon" className="rounded-xl" aria-label="Previous day" onClick={() => goTo(addDays(day, -1))}><ChevronLeft className="h-4 w-4" /></Button>
             <Popover open={picking} onOpenChange={setPicking}>
               <PopoverTrigger asChild><Button variant="ghost" size="icon" className="rounded-xl" aria-label="Pick a day"><CalendarDays className="h-4 w-4" /></Button></PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="end"><Calendar mode="single" selected={day} defaultMonth={day} onSelect={(d) => { if (d) goTo(d); }} className="p-3" /></PopoverContent>
+              <PopoverContent className="w-auto p-0" align="end"><Calendar mode="single" today={toPicker(now)} selected={toPicker(day)} defaultMonth={toPicker(day)} onSelect={(d) => { if (d) goTo(fromPicker(d)); }} className="p-3" /></PopoverContent>
             </Popover>
             <Button variant="ghost" size="icon" className="rounded-xl" aria-label="Next day" onClick={() => goTo(addDays(day, 1))}><ChevronRight className="h-4 w-4" /></Button>
           </div>
-          {!today && <Button variant="outline" className="rounded-xl" onClick={() => goTo(new Date())}>Today</Button>}
+          {!today && <Button variant="outline" className="rounded-xl" onClick={() => goTo(bizDate())}>Today</Button>}
           <Button className="hidden rounded-xl md:inline-flex" onClick={() => setForm({})}><Plus className="mr-1 h-4 w-4" /> Add visit</Button>
         </div>
       </div>
@@ -222,7 +223,7 @@ function CalendarPage() {
 
             <div className="sticky left-0 z-10 bg-card" style={{ height }}>
               {Array.from({ length: to - from }, (_, i) => (
-                <span key={i} className={`absolute right-2 text-xs tabular-nums text-muted-foreground ${i ? "-translate-y-1/2" : "pt-1"}`} style={{ top: i * HOUR }}>{format(new Date(2000, 0, 1, from + i), "h a")}</span>
+                <span key={i} className={`absolute right-2 text-xs tabular-nums text-muted-foreground ${i ? "-translate-y-1/2" : "pt-1"}`} style={{ top: i * HOUR }}>{format(bizDate(2000, 0, 1, from + i), "h a")}</span>
               ))}
             </div>
             {columns.map((c) => (
@@ -237,7 +238,7 @@ function CalendarPage() {
                   const begins = Math.max(startMin(r), from * 60);
                   const tall = Math.max(24, top(Math.min(startMin(r) + r.duration_minutes, to * 60)) - top(begins) - 2);
                   const what = service(r.service_id)?.name ?? "No service";
-                  const at = format(new Date(r.starts_at), "h:mm a");
+                  const at = format(bizDate(r.starts_at), "h:mm a");
                   return (
                     <button key={r.id} type="button" onClick={() => setOpenKey(r.visit_id ?? r.id)} aria-label={`${r.customer_name}, ${what}, ${at}`}
                       className={`absolute flex flex-col items-stretch justify-start overflow-hidden rounded-lg border-l-[3px] px-2 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tall < 40 ? "py-0.5" : "py-1.5"} ${BLOCKS[r.status] ?? BLOCKS.pending}`}
@@ -260,13 +261,13 @@ function CalendarPage() {
           <DialogContent className="glass-strong max-w-md">
             <DialogHeader className="text-left">
               <DialogTitle className="flex items-center gap-2.5 pr-6"><span className="min-w-0 truncate">{opened.customer_name}</span><BookingStatusBadge status={opened.status} /></DialogTitle>
-              <DialogDescription>{format(new Date(opened.starts_at), "EEEE, d MMMM 'at' h:mm a")}</DialogDescription>
+              <DialogDescription>{format(bizDate(opened.starts_at), "EEEE, d MMMM 'at' h:mm a")}</DialogDescription>
             </DialogHeader>
             <ol className="divide-y divide-border rounded-2xl border border-border px-4">
               {opened.parts.map((p) => (
                 <li key={p.id} className="flex items-baseline justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0"><p className="font-medium">{service(p.service_id)?.name ?? "No service"}</p><p className="text-muted-foreground">{p.staff_name ?? "No one set"}</p></div>
-                  <p className="shrink-0 text-right text-muted-foreground">{format(new Date(p.starts_at), "h:mm a")}<span className="block text-xs">{lengthLabel(p.duration_minutes)}</span></p>
+                  <p className="shrink-0 text-right text-muted-foreground">{format(bizDate(p.starts_at), "h:mm a")}<span className="block text-xs">{lengthLabel(p.duration_minutes)}</span></p>
                 </li>
               ))}
               <li className="flex justify-between gap-3 py-3 text-sm font-semibold"><span>{lengthLabel(opened.duration_minutes)}</span>{total > 0 && <span>{formatMoney(total, currency)}</span>}</li>

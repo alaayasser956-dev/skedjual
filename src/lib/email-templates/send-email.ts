@@ -22,7 +22,10 @@ export interface SendTemplateEmailOptions {
   replyTo?: string
 }
 
-/** True when the address bounced, complained or unsubscribed (see the Brevo events hook). */
+/**
+ * True when the address bounced, complained or unsubscribed at Brevo (see the Brevo events hook).
+ * Someone who only turned off optional emails on /unsubscribe still gets these: they are about a booking or an account.
+ */
 async function isSuppressed(email: string): Promise<boolean> {
   const url = process.env['SUPABASE_URL']
   const key = process.env['SUPABASE_SERVICE_ROLE_KEY']
@@ -30,14 +33,14 @@ async function isSuppressed(email: string): Promise<boolean> {
   const supabase = createClient(url, key, { auth: { persistSession: false } })
   const { data, error } = await supabase
     .from('suppressed_emails')
-    .select('id')
+    .select('metadata')
     .eq('email', email.toLowerCase())
     .maybeSingle()
   if (error) {
     console.error('Suppression lookup failed', { code: error.code })
     return false
   }
-  return Boolean(data)
+  return Boolean(data) && (data?.metadata as { scope?: string } | null)?.scope !== 'optional'
 }
 
 /**

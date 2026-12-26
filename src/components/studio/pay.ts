@@ -1,5 +1,6 @@
 import { formatMoney } from "@/lib/currency";
 import type { ClassPay, PayRate } from "@/lib/studio";
+import { bizDate } from "@/lib/business-clock";
 
 /** A pay rate in words. */
 export function rateLabel(rate: Pick<PayRate, "pay_type" | "pay_value"> | null, currency: string): string {
@@ -9,13 +10,13 @@ export function rateLabel(rate: Pick<PayRate, "pay_type" | "pay_value"> | null, 
 
 /** "2026-12-01" for the month a day is in; `offset` counts months from it. */
 export function monthKey(day: Date, offset = 0): string {
-  const d = new Date(day.getFullYear(), day.getMonth() + offset, 1);
+  const d = bizDate(day.getFullYear(), day.getMonth() + offset, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
 export function monthDate(key: string): Date {
   const [y = 0, m = 1] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1);
+  return bizDate(y, m - 1, 1);
 }
 
 /** Classes that earned something and the total, for one instructor's month. */

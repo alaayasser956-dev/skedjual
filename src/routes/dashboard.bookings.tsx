@@ -31,6 +31,7 @@ import { whatsAppNumber } from "@/lib/phone";
 import { demoAware, isDemoDashboard } from "@/lib/demo/demo-mode";
 import { demoActions } from "@/lib/demo/mock-supabase";
 import { sendTeamBookingEvent } from "@/lib/team-booking-events.functions";
+import { bizDate, fromPicker, toPicker } from "@/lib/business-clock";
 
 
 export const Route = createFileRoute("/dashboard/bookings")({
@@ -283,7 +284,7 @@ function BookingsPage() {
   const whenText = (b: Entry) => {
     const service = services.find((s) => s.id === b.service_id);
     if (service?.has_schedule === false) return "";
-    return format(new Date(b.starts_at), service?.has_time === false ? "EEE, MMM d" : "EEE, MMM d 'at' h:mm a");
+    return format(bizDate(b.starts_at), service?.has_time === false ? "EEE, MMM d" : "EEE, MMM d 'at' h:mm a");
   };
 
   const bookedName = (b: Entry) =>
@@ -297,7 +298,7 @@ function BookingsPage() {
   const bookingLocationId = (b: Booking) =>
     b.location_id ?? services.find((s) => s.id === b.service_id)?.location_id ?? null;
 
-  const now = new Date();
+  const now = bizDate();
   const locationMatches = (b: Booking) => locationFilter === "all" || bookingLocationId(b) === locationFilter;
   const shown = params.booking
     ? bookings.filter((b) => b.parts.some((p) => p.id === params.booking))
@@ -313,7 +314,7 @@ function BookingsPage() {
       return <Button size="sm" onClick={() => void updateStatus(b, "confirmed")} className="rounded-lg"><CheckCircle2 className="mr-1 h-4 w-4" /> Confirm</Button>;
     }
     if (b.status !== "confirmed") return null;
-    if (new Date(b.starts_at) <= endOfDay(now)) {
+    if (bizDate(b.starts_at) <= endOfDay(now)) {
       return <Button size="sm" variant="outline" onClick={() => void updateStatus(b, "completed")} className="rounded-lg"><CheckCircle2 className="mr-1 h-4 w-4" /> Mark done</Button>;
     }
     if (emailRemindersEnabled && b.customer_email && !b.reminder_sent_at) {
@@ -324,7 +325,7 @@ function BookingsPage() {
 
   const moreActions = (b: Entry) => {
     const open = b.status === "pending" || b.status === "confirmed";
-    const doneIsMain = new Date(b.starts_at) <= endOfDay(now);
+    const doneIsMain = bizDate(b.starts_at) <= endOfDay(now);
     const remindIsMain = !doneIsMain && !b.reminder_sent_at;
     const canEmail = emailRemindersEnabled && !!b.customer_email;
     return (
@@ -334,7 +335,7 @@ function BookingsPage() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           {b.class_session_id
-            ? <DropdownMenuItem onSelect={() => void navigate({ to: "/dashboard/studio/classes", search: { view: "day", date: format(new Date(b.starts_at), "yyyy-MM-dd") } })}><CalendarIcon className="mr-2 h-4 w-4" /> See in schedule</DropdownMenuItem>
+            ? <DropdownMenuItem onSelect={() => void navigate({ to: "/dashboard/studio/classes", search: { view: "day", date: format(bizDate(b.starts_at), "yyyy-MM-dd") } })}><CalendarIcon className="mr-2 h-4 w-4" /> See in schedule</DropdownMenuItem>
             : <DropdownMenuItem onSelect={() => setEditBooking(b)}><Pencil className="mr-2 h-4 w-4" /> Edit or reschedule</DropdownMenuItem>}
           {b.status === "pending" && b.customer_phone && (
             <DropdownMenuItem onSelect={() => { sendWhatsApp(b); void updateStatus(b, "confirmed"); }}><MessageCircle className="mr-2 h-4 w-4" /> Confirm on WhatsApp</DropdownMenuItem>
@@ -363,7 +364,7 @@ function BookingsPage() {
   };
 
   const bookingCard = (b: Entry) => {
-    const at = new Date(b.starts_at);
+    const at = bizDate(b.starts_at);
     const service = services.find((x) => x.id === b.service_id);
     const hasTime = service?.has_time !== false && service?.has_schedule !== false;
     return (
@@ -463,7 +464,7 @@ function BookingsPage() {
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
-                <Calendar mode="range" selected={{ from: fromDate, to: toDate }} onSelect={(r) => { setSearch(""); setFromDate(r?.from); setToDate(r?.to); }} className="p-3" />
+                <Calendar mode="range" today={toPicker(now)} selected={{ from: toPicker(fromDate), to: toPicker(toDate) }} onSelect={(r) => { setSearch(""); setFromDate(fromPicker(r?.from)); setToDate(fromPicker(r?.to)); }} className="p-3" />
               </PopoverContent>
             </Popover>
           </div>
@@ -501,7 +502,7 @@ function BookingsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel {cancelling?.customer_name}'s booking?</AlertDialogTitle>
             <AlertDialogDescription>
-              {cancelling && format(new Date(cancelling.starts_at), "EEEE, MMM d 'at' h:mm a")}.
+              {cancelling && format(bizDate(cancelling.starts_at), "EEEE, MMM d 'at' h:mm a")}.
               {cancelling?.customer_email ? ` We'll email ${cancelling.customer_email} to say it's cancelled.` : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -568,7 +569,7 @@ function EditBookingDialog({ booking, services, onClose, onSaved }: {
 
   useEffect(() => {
     if (!booking) return;
-    const d = new Date(booking.starts_at);
+    const d = bizDate(booking.starts_at);
     setName(booking.customer_name);
     setEmail(booking.customer_email);
     setPhone(booking.customer_phone ?? "");
@@ -594,8 +595,8 @@ function EditBookingDialog({ booking, services, onClose, onSaved }: {
       ? { id: ownStaffId, name: booking.staff_name }
       : staffList.find((m) => m.id === staffId) ?? null;
     setSaving(true);
-    const newStart = new Date(`${date}T${time}`).toISOString();
-    const moved = new Date(booking.starts_at).getTime() !== new Date(newStart).getTime();
+    const newStart = bizDate(`${date}T${time}`).toISOString();
+    const moved = Date.parse(booking.starts_at) !== bizDate(newStart).getTime();
     const { error } = await supabase.from("bookings").update({
       ...(moved ? { reminder_sent_at: null, reminder_confirmed_at: null } : {}),
       customer_name: name,

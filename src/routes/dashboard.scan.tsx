@@ -11,6 +11,7 @@ import { format } from "date-fns";
 import { useServerFn } from "@tanstack/react-start";
 import { sendReviewRequest } from "@/lib/review-email.functions";
 import { demoAware } from "@/lib/demo/demo-mode";
+import { bizDate } from "@/lib/business-clock";
 
 export const Route = createFileRoute("/dashboard/scan")({
   ssr: false,
@@ -174,7 +175,7 @@ function ScanPage() {
             <p className="text-lg font-semibold">{result.customer_name}</p>
             <p className="text-sm text-muted-foreground">{result.customer_email}</p>
             <p className="text-sm mt-2">
-              {format(new Date(result.starts_at), "EEE, MMM d · h:mm a")} · {result.duration_minutes} min
+              {format(bizDate(result.starts_at), "EEE, MMM d · h:mm a")} · {result.duration_minutes} min
             </p>
             {result.booking_code && (
               <p className="text-xs font-mono text-muted-foreground mt-1">{result.booking_code}</p>

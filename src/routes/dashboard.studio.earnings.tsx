@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/currency";
 import { currentRate, fetchClassPay, fetchPayouts, fetchPayRates, type ClassPay, type PayRate, type Payout } from "@/lib/studio";
 import { StudioGate, StudioHeader } from "@/components/studio/StudioGate";
 import { monthDate, monthKey, monthTotal, rateLabel } from "@/components/studio/pay";
+import { bizDate } from "@/lib/business-clock";
 
 export const Route = createFileRoute("/dashboard/studio/earnings")({
   head: () => ({ meta: [{ title: "Earnings | SKEDJUAL" }] }),
@@ -19,7 +20,7 @@ const MONTHS_SHOWN = 6;
 function EarningsPage() {
   const { businessId, profile, instructor } = useAuth();
   const currency = profile?.currency ?? "USD";
-  const thisMonth = monthKey(new Date());
+  const thisMonth = monthKey(bizDate());
   const [month, setMonth] = useState(thisMonth);
   const [rows, setRows] = useState<ClassPay[]>([]);
   const [rates, setRates] = useState<PayRate[]>([]);
@@ -30,7 +31,7 @@ function EarningsPage() {
     if (!businessId) return;
     try {
       const [pay, r, p] = await Promise.all([
-        fetchClassPay(businessId, addDays(monthDate(monthKey(new Date(), 1 - MONTHS_SHOWN)), -1), addDays(new Date(), 1)),
+        fetchClassPay(businessId, addDays(monthDate(monthKey(bizDate(), 1 - MONTHS_SHOWN)), -1), addDays(bizDate(), 1)),
         fetchPayRates(businessId), fetchPayouts(businessId),
       ]);
       setRows(pay); setRates(r); setPayouts(p); setState("ok");
@@ -41,7 +42,7 @@ function EarningsPage() {
   if (state === "loading") return <div className="flex justify-center py-20"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   if (state === "failed") return <p className="py-20 text-center text-sm text-muted-foreground">Couldn't load your earnings. <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => void load()}>Try again</button></p>;
 
-  const months = Array.from({ length: MONTHS_SHOWN }, (_, i) => monthKey(new Date(), -i));
+  const months = Array.from({ length: MONTHS_SHOWN }, (_, i) => monthKey(bizDate(), -i));
   const of = (key: string) => {
     const list = rows.filter((r) => r.month === key);
     const payout = payouts.find((p) => p.month === key);
@@ -52,7 +53,7 @@ function EarningsPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <StudioHeader title="Earnings" subtitle={instructor ? rateLabel(currentRate(rates, instructor.id, format(new Date(), "yyyy-MM-dd")), currency) : ""} />
+      <StudioHeader title="Earnings" subtitle={instructor ? rateLabel(currentRate(rates, instructor.id, format(bizDate(), "yyyy-MM-dd")), currency) : ""} />
 
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0">
         {months.map((key) => (
@@ -69,7 +70,7 @@ function EarningsPage() {
         <p className="mt-1 text-sm text-muted-foreground">{shown.classes} class{shown.classes === 1 ? "" : "es"}</p>
         {month !== thisMonth && shown.cents > 0 && (
           <p className="mt-3 flex items-center gap-1.5 text-sm font-medium">
-            {shown.payout ? <><Check className="h-4 w-4" /> Paid on {format(new Date(shown.payout.paid_at), "MMM d")}</> : "Not paid yet"}
+            {shown.payout ? <><Check className="h-4 w-4" /> Paid on {format(bizDate(shown.payout.paid_at), "MMM d")}</> : "Not paid yet"}
           </p>
         )}
       </section>
@@ -80,7 +81,7 @@ function EarningsPage() {
           <ul className="mt-2 divide-y divide-border">
             {shown.list.map((r) => (
               <li key={r.session_id} className="flex items-center justify-between gap-3 py-3">
-                <span className="min-w-0"><span className="block truncate text-sm font-medium">{r.class_name}</span><span className="block text-xs text-muted-foreground">{format(new Date(r.starts_at), "EEE, MMM d · h:mm a")} · {r.attended} came{r.paid < r.attended ? `, ${r.paid} counted` : ""}</span></span>
+                <span className="min-w-0"><span className="block truncate text-sm font-medium">{r.class_name}</span><span className="block text-xs text-muted-foreground">{format(bizDate(r.starts_at), "EEE, MMM d · h:mm a")} · {r.attended} came{r.paid < r.attended ? `, ${r.paid} counted` : ""}</span></span>
                 <span className="shrink-0 text-sm font-semibold">{formatMoney(r.pay_cents, currency)}</span>
               </li>
             ))}

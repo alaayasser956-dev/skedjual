@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/currency";
 import { packageSessionsLabel, studioErrorMessage, type StudioPackage } from "@/lib/studio";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { bizDate } from "@/lib/business-clock";
 
 /** Sells one of the studio's packages to a client. `suggestedId` preselects what they had before. */
 export function SellPackageDialog({ client, suggestedId, onClose, onSold }: {
@@ -67,7 +68,7 @@ export function SellPackageDialog({ client, suggestedId, onClose, onSold }: {
                 <input type="radio" name="sell-package" value={p.id} checked={pick === p.id} onChange={() => setPick(p.id)} className="h-4 w-4 shrink-0 accent-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{p.name}</span>
-                  <span className="block text-xs text-muted-foreground">{packageSessionsLabel(p)}{p.validity_days ? `, until ${format(addDays(new Date(), p.validity_days), "MMM d")}` : ", no end date"}</span>
+                  <span className="block text-xs text-muted-foreground">{packageSessionsLabel(p)}{p.validity_days ? `, until ${format(addDays(bizDate(), p.validity_days), "MMM d")}` : ", no end date"}</span>
                 </span>
                 <span className="shrink-0 text-sm font-semibold">{formatMoney(p.price_cents, currency)}</span>
               </label>

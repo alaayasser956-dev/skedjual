@@ -3,49 +3,37 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/unsubscribe")({
+  head: () => ({ meta: [{ title: "Email preferences" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }] }),
   component: UnsubscribePage,
   validateSearch: (search: Record<string, unknown>) => ({
     token: typeof search.token === "string" ? search.token : "",
   }),
 });
 
-type State = "loading" | "ready" | "already" | "invalid" | "submitting" | "success" | "error";
+type State = "loading" | "ready" | "already" | "invalid" | "submitting" | "done" | "error";
+const ENDPOINT = "/api/public/unsubscribe";
+
+async function ask(request: Promise<Response>): Promise<State> {
+  try {
+    const { status } = (await (await request).json()) as { status?: State };
+    return status ?? "error";
+  } catch {
+    return "error";
+  }
+}
 
 function UnsubscribePage() {
   const { token } = Route.useSearch();
   const [state, setState] = useState<State>("loading");
 
   useEffect(() => {
-    if (!token) {
-      setState("invalid");
-      return;
-    }
-    fetch(`/email/unsubscribe?token=${encodeURIComponent(token)}`)
-      .then(async (r) => {
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) return setState("invalid");
-        if (data.valid) return setState("ready");
-        if (data.reason === "already_unsubscribed") return setState("already");
-        setState("invalid");
-      })
-      .catch(() => setState("error"));
+    if (!token) return setState("invalid");
+    void ask(fetch(`${ENDPOINT}?token=${encodeURIComponent(token)}`)).then(setState);
   }, [token]);
 
   const confirm = async () => {
     setState("submitting");
-    try {
-      const r = await fetch("/email/unsubscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (data.success) setState("success");
-      else if (data.reason === "already_unsubscribed") setState("already");
-      else setState("error");
-    } catch {
-      setState("error");
-    }
+    setState(await ask(fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })));
   };
 
   return (
@@ -56,20 +44,20 @@ function UnsubscribePage() {
         {state === "ready" && (
           <>
             <p className="text-muted-foreground">
-              Click below to unsubscribe from Skedjual emails.
+              Stop review requests and other optional emails? Emails about your bookings will still arrive.
             </p>
             <Button onClick={confirm} className="w-full">Confirm unsubscribe</Button>
           </>
         )}
         {state === "submitting" && <p className="text-muted-foreground">Processing…</p>}
-        {state === "success" && (
-          <p className="text-foreground">You have been unsubscribed. You won't receive further emails.</p>
+        {state === "done" && (
+          <p className="text-foreground">You're unsubscribed. Emails about your bookings will still arrive.</p>
         )}
         {state === "already" && (
           <p className="text-muted-foreground">This address is already unsubscribed.</p>
         )}
         {state === "invalid" && (
-          <p className="text-destructive">This unsubscribe link is invalid or expired.</p>
+          <p className="text-destructive">This link doesn't work. Open the link from the latest email you got.</p>
         )}
         {state === "error" && (
           <p className="text-destructive">Something went wrong. Please try again later.</p>

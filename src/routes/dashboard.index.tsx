@@ -24,6 +24,7 @@ import { StudioToday } from "@/components/studio/StudioToday";
 import { useBookingStatus } from "@/lib/use-booking-status";
 import { formatMoney } from "@/lib/currency";
 import { collapseVisits, visitSummary, type Visit } from "@/lib/salon";
+import { bizDate } from "@/lib/business-clock";
 
 export const Route = createFileRoute("/dashboard/")({
   component: TodayPage,
@@ -64,14 +65,14 @@ interface LocationRow { id: string; name: string }
 
 
 function formatWhen(iso: string, hasTime = true) {
-  const d = new Date(iso);
+  const d = bizDate(iso);
   const day = isToday(d) ? "Today" : isTomorrow(d) ? "Tomorrow" : format(d, "EEE, MMM d");
   return hasTime ? `${day} · ${format(d, "h:mm a")}` : day;
 }
 
 /** "in 25 min", "in 3 h", or nothing when it is more than a day away. */
 function startsIn(iso: string, now: Date) {
-  const min = differenceInMinutes(new Date(iso), now);
+  const min = differenceInMinutes(bizDate(iso), now);
   if (min < 0) return "Now";
   if (min < 1) return "Starting now";
   if (min < 60) return `In ${min} min`;
@@ -82,7 +83,7 @@ function DashboardOverview() {
   const { user, profile, businessId, permissions } = useAuth();
   const canManage = profile?.features?.bookings_enabled !== false && permissions.bookings !== false;
   const saveStatus = useBookingStatus();
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => bizDate());
   const [chart, setChart] = useState<"revenue" | "bookings">("revenue");
   const bizId = businessId ?? user?.id ?? "";
   const currency = profile?.currency ?? "USD";
@@ -118,9 +119,9 @@ function DashboardOverview() {
   useEffect(() => {
     if (!user) return;
     void load();
-    const clock = window.setInterval(() => setNow(new Date()), 60_000);
+    const clock = window.setInterval(() => setNow(bizDate()), 60_000);
     // Coming back to the tab brings in bookings made meanwhile.
-    const onVisible = () => { if (document.visibilityState === "visible") { setNow(new Date()); void load(); } };
+    const onVisible = () => { if (document.visibilityState === "visible") { setNow(bizDate()); void load(); } };
     document.addEventListener("visibilitychange", onVisible);
     return () => { window.clearInterval(clock); document.removeEventListener("visibilitychange", onVisible); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -153,10 +154,10 @@ function DashboardOverview() {
     b.status === "cancelled" ? 0 : b.parts.reduce((sum, p) => sum + ((p.service_id && serviceMap.get(p.service_id)?.price_cents) || 0), 0), [serviceMap]);
 
   const stats = useMemo(() => {
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const upcoming = allBookings.filter((b) => new Date(b.starts_at) >= now && b.status !== "cancelled");
-    const thisMonth = allBookings.filter((b) => new Date(b.created_at) >= monthStart);
+    const now = bizDate();
+    const monthStart = bizDate(now.getFullYear(), now.getMonth(), 1);
+    const upcoming = allBookings.filter((b) => bizDate(b.starts_at) >= now && b.status !== "cancelled");
+    const thisMonth = allBookings.filter((b) => bizDate(b.created_at) >= monthStart);
     const revenueMonth = thisMonth.reduce((sum, b) => sum + earned(b), 0);
     const revenueTotal = allBookings.reduce((sum, b) => sum + earned(b), 0);
     const uniqueClients = new Set(allBookings.map((b) => b.client_ref ?? (b.customer_email || b.customer_name).toLowerCase())).size;
@@ -177,9 +178,9 @@ function DashboardOverview() {
 
   const dailySeries = useMemo(() => {
     const days: { date: string; label: string; bookings: number; revenue: number }[] = [];
-    const start = startOfDay(subDays(new Date(), 29));
+    const start = startOfDay(subDays(bizDate(), 29));
     for (let i = 0; i < 30; i++) {
-      const d = startOfDay(subDays(new Date(), 29 - i));
+      const d = startOfDay(subDays(bizDate(), 29 - i));
       days.push({
         date: format(d, "yyyy-MM-dd"),
         label: format(d, "MMM d"),
@@ -189,7 +190,7 @@ function DashboardOverview() {
     }
     const idx = new Map(days.map((d, i) => [d.date, i]));
     allBookings.forEach((b) => {
-      const d = startOfDay(new Date(b.created_at));
+      const d = startOfDay(bizDate(b.created_at));
       if (d < start) return;
       const key = format(d, "yyyy-MM-dd");
       const i = idx.get(key);
@@ -217,14 +218,14 @@ function DashboardOverview() {
   const agenda = useMemo(() => {
     const active = allBookings
       .filter((b) => b.status !== "cancelled")
-      .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+      .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
     const from = startOfDay(now), to = endOfDay(now);
-    const open = active.filter((b) => b.status !== "completed" && addMinutes(new Date(b.starts_at), b.duration_minutes) > now);
-    const later = active.filter((b) => new Date(b.starts_at) > to);
+    const open = active.filter((b) => b.status !== "completed" && addMinutes(bizDate(b.starts_at), b.duration_minutes) > now);
+    const later = active.filter((b) => bizDate(b.starts_at) > to);
     return {
-      today: active.filter((b) => new Date(b.starts_at) >= from && new Date(b.starts_at) <= to),
+      today: active.filter((b) => bizDate(b.starts_at) >= from && bizDate(b.starts_at) <= to),
       next: open[0] as Visit<BookingRow> | undefined,
-      pending: active.filter((b) => b.status === "pending" && new Date(b.starts_at) >= from),
+      pending: active.filter((b) => b.status === "pending" && bizDate(b.starts_at) >= from),
       later,
     };
   }, [allBookings, now]);
@@ -350,7 +351,7 @@ function DashboardOverview() {
               <p className="p-5 text-sm text-muted-foreground">Nothing booked for today.</p>
             ) : (
               <div className="divide-y divide-border">
-                {agenda.today.map((b) => row(b, hasTime(b) ? format(new Date(b.starts_at), "h:mm a") : "Any time",
+                {agenda.today.map((b) => row(b, hasTime(b) ? format(bizDate(b.starts_at), "h:mm a") : "Any time",
                   canManage && b.status === "confirmed" ? <Button size="sm" variant="outline" className="rounded-lg" aria-label={`Mark ${b.customer_name} done`} onClick={() => void changeStatus(b, "completed")}>Done</Button> : undefined))}
               </div>
             )}
@@ -361,7 +362,7 @@ function DashboardOverview() {
                 <h2 className="font-semibold">Coming up</h2>
                 {canManage && <Button asChild variant="ghost" size="sm"><Link to="/dashboard/bookings">View all</Link></Button>}
               </div>
-              <div className="divide-y divide-border">{agenda.later.slice(0, 5).map((b) => row(b, hasTime(b) ? format(new Date(b.starts_at), "h:mm a") : "Any time", undefined, formatWhen(b.starts_at, false)))}</div>
+              <div className="divide-y divide-border">{agenda.later.slice(0, 5).map((b) => row(b, hasTime(b) ? format(bizDate(b.starts_at), "h:mm a") : "Any time", undefined, formatWhen(b.starts_at, false)))}</div>
             </section>
           )}
         </div>

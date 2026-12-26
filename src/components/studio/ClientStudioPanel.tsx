@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
 import { SellPackageDialog } from "@/components/studio/SellPackageDialog";
 import { isPackageUsable, studioErrorMessage, type CustomerPackage, type LedgerEntry } from "@/lib/studio";
+import { bizDate } from "@/lib/business-clock";
 
 interface ClassBooking {
   id: string;
@@ -112,8 +113,8 @@ export function ClientStudioPanel({ bizId, client, onChanged }: { bizId: string;
                     <div className="min-w-0">
                       <p className="font-medium">{p.name} <span className={`ml-1 text-xs px-1.5 py-0.5 rounded-md ${state === "Active" ? "bg-success/15 text-success" : "bg-secondary text-muted-foreground"}`}>{state}</span></p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {p.sessions_total === null ? "Unlimited sessions" : `${p.sessions_remaining ?? 0} of ${p.sessions_total} sessions left`} · Bought {format(new Date(p.purchased_at), "MMM d, yyyy")}
-                        {p.expires_at ? ` · Expires ${format(new Date(p.expires_at), "MMM d, yyyy")}` : " · No expiry"}
+                        {p.sessions_total === null ? "Unlimited sessions" : `${p.sessions_remaining ?? 0} of ${p.sessions_total} sessions left`} · Bought {format(bizDate(p.purchased_at), "MMM d, yyyy")}
+                        {p.expires_at ? ` · Expires ${format(bizDate(p.expires_at), "MMM d, yyyy")}` : " · No expiry"}
                       </p>
                     </div>
                     <div className="flex gap-1 shrink-0">
@@ -143,7 +144,7 @@ export function ClientStudioPanel({ bizId, client, onChanged }: { bizId: string;
         {upcoming.length === 0 ? <p className="text-sm text-muted-foreground">No upcoming classes.</p> : (
           <ul className="space-y-1.5 text-sm">
             {upcoming.map((b) => (
-              <li key={b.id} className="flex justify-between gap-3"><span className="truncate">{classNames[b.class_session_id ?? ""] ?? "Class"}{b.staff_name ? ` · ${b.staff_name}` : ""}</span><span className="text-muted-foreground shrink-0">{format(new Date(b.starts_at), "EEE, MMM d · h:mm a")}</span></li>
+              <li key={b.id} className="flex justify-between gap-3"><span className="truncate">{classNames[b.class_session_id ?? ""] ?? "Class"}{b.staff_name ? ` · ${b.staff_name}` : ""}</span><span className="text-muted-foreground shrink-0">{format(bizDate(b.starts_at), "EEE, MMM d · h:mm a")}</span></li>
             ))}
           </ul>
         )}
@@ -157,7 +158,7 @@ export function ClientStudioPanel({ bizId, client, onChanged }: { bizId: string;
               const a = b.status === "cancelled" ? "Cancelled" : b.attendance === "attended" ? "Attended" : b.attendance === "absent" ? "No-show" : "Not marked";
               return (
                 <li key={b.id} className="flex justify-between gap-3">
-                  <span className="truncate">{classNames[b.class_session_id ?? ""] ?? "Class"} <span className="text-muted-foreground">· {format(new Date(b.starts_at), "MMM d, yyyy")}</span></span>
+                  <span className="truncate">{classNames[b.class_session_id ?? ""] ?? "Class"} <span className="text-muted-foreground">· {format(bizDate(b.starts_at), "MMM d, yyyy")}</span></span>
                   <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded-md ${a === "Attended" ? "bg-success/15 text-success" : a === "No-show" ? "bg-warning/15 text-warning" : "bg-secondary text-muted-foreground"}`}>{a}</span>
                 </li>
               );
@@ -173,7 +174,7 @@ export function ClientStudioPanel({ bizId, client, onChanged }: { bizId: string;
             {ledger.map((l) => (
               <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
                 <span className="truncate">{REASON[l.reason]} · {pkgName(l.customer_package_id)}{l.note && l.reason === "manual" ? `: ${l.note}` : ""}{l.reversed_at ? " (reversed)" : ""}</span>
-                <span className="text-muted-foreground shrink-0">{l.delta > 0 ? `+${l.delta}` : l.delta} · {format(new Date(l.created_at), "MMM d, h:mm a")}</span>
+                <span className="text-muted-foreground shrink-0">{l.delta > 0 ? `+${l.delta}` : l.delta} · {format(bizDate(l.created_at), "MMM d, h:mm a")}</span>
               </li>
             ))}
           </ul>

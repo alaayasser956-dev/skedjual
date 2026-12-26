@@ -11,6 +11,7 @@ import { ClassRoster } from "@/components/studio/ClassRoster";
 import { ClassEditor, type EditorTarget } from "@/components/studio/ClassEditor";
 import { useStudioRefs } from "@/components/studio/useStudioRefs";
 import { fetchSessionCounts, fetchSessions, type ClassSession, type SessionCount } from "@/lib/studio";
+import { bizDate } from "@/lib/business-clock";
 
 type View = "day" | "week" | "month";
 
@@ -40,9 +41,9 @@ function ClassesPage() {
   const anchor = useMemo(() => {
     if (search.date) {
       const [y = 0, m = 1, d = 1] = search.date.split("-").map(Number);
-      return new Date(y, m - 1, d);
+      return bizDate(y, m - 1, d);
     }
-    return startOfDay(new Date());
+    return startOfDay(bizDate());
   }, [search.date]);
   const { instructors, rooms, locations } = useStudioRefs(businessId);
   const [sessions, setSessions] = useState<ClassSession[]>([]);
@@ -91,7 +92,7 @@ function ClassesPage() {
     : view === "week" ? `${format(range.from, "MMM d")} – ${format(addDays(range.to, -1), "MMM d, yyyy")}`
     : format(anchor, "MMMM yyyy");
 
-  const openNew = (d: Date) => setTarget({ mode: "new", date: d < startOfDay(new Date()) ? new Date() : d });
+  const openNew = (d: Date) => setTarget({ mode: "new", date: d < startOfDay(bizDate()) ? bizDate() : d });
   // "Add class" on other pages opens the form here through the address.
   useEffect(() => {
     if (!search.add) return;
@@ -109,14 +110,14 @@ function ClassesPage() {
     if (compact) {
       return (
         <button onClick={() => setOpenSession({ ...s, capacity: cap })} className={`w-full text-left rounded-md px-1.5 py-1 text-[11px] leading-tight truncate ${cancelled ? "bg-destructive/10 text-muted-foreground line-through" : full ? "bg-warning/15" : "bg-primary/10 hover:bg-primary/15"}`}>
-          <span className="font-medium">{format(new Date(s.starts_at), "h:mm a")}</span> {s.name}
+          <span className="font-medium">{format(bizDate(s.starts_at), "h:mm a")}</span> {s.name}
         </button>
       );
     }
     return (
       <button onClick={() => setOpenSession({ ...s, capacity: cap })} className={`w-full text-left rounded-xl border p-3 transition-colors ${cancelled ? "border-border opacity-60" : "border-border hover:border-primary/50 hover:bg-secondary/40"}`}>
         <p className={`font-medium text-sm line-clamp-2 break-words ${cancelled ? "line-through" : ""}`}>{s.name}</p>
-        <p className="text-xs text-muted-foreground mt-0.5">{format(new Date(s.starts_at), "h:mm a")} · {s.duration_minutes} min</p>
+        <p className="text-xs text-muted-foreground mt-0.5">{format(bizDate(s.starts_at), "h:mm a")} · {s.duration_minutes} min</p>
         <span className={`inline-block mt-1 text-xs px-1.5 py-0.5 rounded-md ${cancelled ? "bg-destructive/15 text-destructive" : full ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>
           {cancelled ? "Cancelled" : `${booked} of ${cap}`}
         </span>
@@ -139,7 +140,7 @@ function ClassesPage() {
       <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" className="rounded-xl" aria-label="Previous" onClick={() => step(-1)}><ChevronLeft className="h-4 w-4" /></Button>
-          <Button variant="outline" className="rounded-xl" onClick={() => go({ date: startOfDay(new Date()) })}>Today</Button>
+          <Button variant="outline" className="rounded-xl" onClick={() => go({ date: startOfDay(bizDate()) })}>Today</Button>
           <Button variant="outline" size="icon" className="rounded-xl" aria-label="Next" onClick={() => step(1)}><ChevronRight className="h-4 w-4" /></Button>
           <h2 className="font-semibold ml-1 text-sm sm:text-base">{title}</h2>
         </div>
@@ -183,9 +184,9 @@ function ClassesPage() {
       ) : view === "week" ? (
         <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
           {days.map((d) => {
-            const list = visible.filter((s) => isSameDay(new Date(s.starts_at), d));
+            const list = visible.filter((s) => isSameDay(bizDate(s.starts_at), d));
             return (
-              <div key={d.toISOString()} className={`glass rounded-2xl p-2.5 min-w-0 ${isSameDay(d, new Date()) ? "ring-1 ring-primary/50" : ""}`}>
+              <div key={d.toISOString()} className={`glass rounded-2xl p-2.5 min-w-0 ${isSameDay(d, bizDate()) ? "ring-1 ring-primary/50" : ""}`}>
                 <button className="w-full flex md:flex-col items-center md:items-start justify-between gap-1 px-1 pb-2 text-left" onClick={() => go({ view: "day", date: d })}>
                   <span className="text-xs text-muted-foreground">{format(d, "EEE")}</span>
                   <span className="text-sm font-semibold">{format(d, "MMM d")}</span>
@@ -203,9 +204,9 @@ function ClassesPage() {
           <div className="grid grid-cols-7 gap-1 min-w-[640px]">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="text-xs text-muted-foreground px-2 py-1">{d}</div>)}
             {days.map((d) => {
-              const list = visible.filter((s) => isSameDay(new Date(s.starts_at), d));
+              const list = visible.filter((s) => isSameDay(bizDate(s.starts_at), d));
               return (
-                <div key={d.toISOString()} className={`min-h-24 rounded-lg border border-border p-1.5 ${isSameMonth(d, anchor) ? "" : "opacity-45"} ${isSameDay(d, new Date()) ? "border-primary/60" : ""}`}>
+                <div key={d.toISOString()} className={`min-h-24 rounded-lg border border-border p-1.5 ${isSameMonth(d, anchor) ? "" : "opacity-45"} ${isSameDay(d, bizDate()) ? "border-primary/60" : ""}`}>
                   <button className="text-xs font-medium px-1 hover:underline" onClick={() => go({ view: "day", date: d })}>{format(d, "d")}</button>
                   <div className="mt-1 space-y-1">
                     {list.slice(0, 4).map((s) => <Card key={s.id} s={s} compact />)}

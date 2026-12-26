@@ -1,4 +1,5 @@
 import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
+import { bizDate } from "@/lib/business-clock";
 
 export const BOOKING_RANGES = [
   { id: "upcoming", label: "Upcoming" },
@@ -43,7 +44,7 @@ function bounds(f: BookingFilter, now: Date): { from?: Date; to?: Date } {
     case "today": return { from: today, to: endOfDay(now) };
     case "tomorrow": return { from: addDays(today, 1), to: endOfDay(addDays(now, 1)) };
     case "week": return { from: today, to: endOfDay(addDays(now, 6)) };
-    case "past": return { to: new Date(today.getTime() - 1) };
+    case "past": return { to: bizDate(today.getTime() - 1) };
     default: return {};
   }
 }
@@ -63,14 +64,14 @@ export function listBookings<T extends Listed>(bookings: T[], f: BookingFilter, 
   const newestFirst = !!q || (!f.from && (f.range === "past" || f.range === "all"));
   return bookings
     .filter((b) => {
-      const at = new Date(b.starts_at);
+      const at = bizDate(b.starts_at);
       if ((from && at < from) || (to && at > to)) return false;
       if (status === "active" ? b.status === "cancelled" : status !== "all" && b.status !== status) return false;
       if (!q) return true;
       return [b.customer_name, b.customer_email, b.booking_code, b.customer_phone].some((v) => v?.toLowerCase().includes(q))
         || (qDigits.length >= 3 && digits(b.customer_phone ?? "").includes(qDigits));
     })
-    .sort((a, b) => (new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()) * (newestFirst ? -1 : 1));
+    .sort((a, b) => (Date.parse(a.starts_at) - Date.parse(b.starts_at)) * (newestFirst ? -1 : 1));
 }
 
 export function dayLabel(day: Date, now: Date): string {
@@ -85,7 +86,7 @@ export function dayLabel(day: Date, now: Date): string {
 export function groupByDay<T extends { starts_at: string }>(bookings: T[]): { day: Date; items: T[] }[] {
   const groups: { day: Date; items: T[] }[] = [];
   for (const b of bookings) {
-    const day = startOfDay(new Date(b.starts_at));
+    const day = startOfDay(bizDate(b.starts_at));
     const last = groups[groups.length - 1];
     if (last && last.day.getTime() === day.getTime()) last.items.push(b);
     else groups.push({ day, items: [b] });

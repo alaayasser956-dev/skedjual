@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/data-client";
 import { fetchAllRows } from "@/lib/fetch-all";
+import { bizDate } from "@/lib/business-clock";
 
 export type ClassKind = "group" | "private";
 export type Attendance = "booked" | "attended" | "absent" | "cancelled";
@@ -148,9 +149,9 @@ export function studioErrorMessage(err: { message?: string } | null | undefined)
 }
 
 /** Package is usable for a class on a given date. */
-export function isPackageUsable(p: CustomerPackage, at: Date = new Date()): boolean {
+export function isPackageUsable(p: CustomerPackage, at: Date = bizDate()): boolean {
   if (p.status !== "active") return false;
-  if (p.expires_at && new Date(p.expires_at).getTime() < at.getTime()) return false;
+  if (p.expires_at && Date.parse(p.expires_at) < at.getTime()) return false;
   if (p.sessions_total !== null && (p.sessions_remaining ?? 0) <= 0) return false;
   return true;
 }
@@ -164,10 +165,10 @@ export function packageSessionsLabel(p: { sessions_total?: number | null; sessio
 /** Weekly dates (local time) on the chosen weekdays between two dates, inclusive. */
 export function weeklyOccurrences(start: Date, end: Date, weekdays: number[], hh: number, mm: number, limit = 200): Date[] {
   const out: Date[] = [];
-  const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  const d = bizDate(start.getFullYear(), start.getMonth(), start.getDate());
+  const last = bizDate(end.getFullYear(), end.getMonth(), end.getDate());
   while (d.getTime() <= last.getTime() && out.length < limit) {
-    if (weekdays.includes(d.getDay())) out.push(new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm));
+    if (weekdays.includes(d.getDay())) out.push(bizDate(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm));
     d.setDate(d.getDate() + 1);
   }
   return out;
@@ -242,7 +243,7 @@ export function classesToFinish(sessions: ClassSession[], counts: Record<string,
 export interface ClientBalance { left: number; expiresAt: string | null }
 
 /** Each client's sessions over the packages they can still use, and when the last one ends. `left` is 0 when all ran out, -1 when unlimited. */
-export function clientBalances(packages: CustomerPackage[], at: Date = new Date()): Map<string, ClientBalance> {
+export function clientBalances(packages: CustomerPackage[], at: Date = bizDate()): Map<string, ClientBalance> {
   const byClient = new Map<string, CustomerPackage[]>();
   for (const p of packages) if (p.status === "active") byClient.set(p.client_id, [...(byClient.get(p.client_id) ?? []), p]);
   return new Map([...byClient].map(([id, all]) => {

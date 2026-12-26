@@ -43,6 +43,7 @@ import { Route as AdminAccountsIndexRouteImport } from './routes/admin.accounts.
 import { Route as AdminAccountsAccountIdRouteImport } from './routes/admin.accounts.$accountId'
 import { Route as ApiPublicContactRouteImport } from './routes/api/public/contact'
 import { Route as ApiPublicLeadsRouteImport } from './routes/api/public/leads'
+import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as DashboardStudioIndexRouteImport } from './routes/dashboard.studio.index'
 import { Route as DashboardStudioClassListRouteImport } from './routes/dashboard.studio.class-list'
 import { Route as DashboardStudioClassesRouteImport } from './routes/dashboard.studio.classes'
@@ -226,6 +227,11 @@ const ApiPublicLeadsRoute = ApiPublicLeadsRouteImport.update({
   path: '/api/public/leads',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicUnsubscribeRoute = ApiPublicUnsubscribeRouteImport.update({
+  id: '/api/public/unsubscribe',
+  path: '/api/public/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardStudioIndexRoute = DashboardStudioIndexRouteImport.update({
   id: '/studio/',
   path: '/studio/',
@@ -324,6 +330,7 @@ export interface FileRoutesByFullPath {
   '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/dashboard/studio/class-list': typeof DashboardStudioClassListRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
@@ -370,6 +377,7 @@ export interface FileRoutesByTo {
   '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/dashboard/studio/class-list': typeof DashboardStudioClassListRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
@@ -419,6 +427,7 @@ export interface FileRoutesById {
   '/admin/accounts/$accountId': typeof AdminAccountsAccountIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/leads': typeof ApiPublicLeadsRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/dashboard/studio/class-list': typeof DashboardStudioClassListRoute
   '/dashboard/studio/classes': typeof DashboardStudioClassesRoute
   '/dashboard/studio/clients': typeof DashboardStudioClientsRoute
@@ -469,6 +478,7 @@ export interface FileRouteTypes {
     | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
+    | '/api/public/unsubscribe'
     | '/dashboard/studio/class-list'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/clients'
@@ -515,6 +525,7 @@ export interface FileRouteTypes {
     | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
+    | '/api/public/unsubscribe'
     | '/dashboard/studio/class-list'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/clients'
@@ -563,6 +574,7 @@ export interface FileRouteTypes {
     | '/admin/accounts/$accountId'
     | '/api/public/contact'
     | '/api/public/leads'
+    | '/api/public/unsubscribe'
     | '/dashboard/studio/class-list'
     | '/dashboard/studio/classes'
     | '/dashboard/studio/clients'
@@ -598,6 +610,7 @@ export interface RootRouteChildren {
   BookBusinessIdRoute: typeof BookBusinessIdRoute
   ApiPublicContactRoute: typeof ApiPublicContactRoute
   ApiPublicLeadsRoute: typeof ApiPublicLeadsRoute
+  ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
   ApiPublicBookingsCancelRoute: typeof ApiPublicBookingsCancelRoute
   ApiPublicBookingsTicketRoute: typeof ApiPublicBookingsTicketRoute
   ApiPublicHooksBrevoEventsRoute: typeof ApiPublicHooksBrevoEventsRoute
@@ -845,6 +858,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLeadsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/unsubscribe': {
+      id: '/api/public/unsubscribe'
+      path: '/api/public/unsubscribe'
+      fullPath: '/api/public/unsubscribe'
+      preLoaderRoute: typeof ApiPublicUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard/studio/': {
       id: '/dashboard/studio/'
       path: '/studio'
@@ -1014,6 +1034,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookBusinessIdRoute: BookBusinessIdRoute,
   ApiPublicContactRoute: ApiPublicContactRoute,
   ApiPublicLeadsRoute: ApiPublicLeadsRoute,
+  ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   ApiPublicBookingsCancelRoute: ApiPublicBookingsCancelRoute,
   ApiPublicBookingsTicketRoute: ApiPublicBookingsTicketRoute,
   ApiPublicHooksBrevoEventsRoute: ApiPublicHooksBrevoEventsRoute,

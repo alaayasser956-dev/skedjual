@@ -8,6 +8,7 @@ import { sessionsLeftLabel } from "@/lib/studio";
 import { Input } from "@/components/ui/input";
 import { StudioGate, StudioHeader } from "@/components/studio/StudioGate";
 import type { Database } from "@/integrations/supabase/types";
+import { bizDate } from "@/lib/business-clock";
 
 export const Route = createFileRoute("/dashboard/studio/clients")({
   head: () => ({ meta: [{ title: "Clients | SKEDJUAL" }] }),
@@ -51,7 +52,7 @@ function MyClientsPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{c.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {[Number(c.visits) === 0 ? "No visits yet" : `${c.visits} visit${Number(c.visits) === 1 ? "" : "s"}`, c.next_class ? `Next ${format(new Date(c.next_class), "EEE, MMM d · h:mm a")}` : c.last_visit ? `Last came ${format(new Date(c.last_visit), "MMM d")}` : null].filter(Boolean).join(" · ")}
+                    {[Number(c.visits) === 0 ? "No visits yet" : `${c.visits} visit${Number(c.visits) === 1 ? "" : "s"}`, c.next_class ? `Next ${format(bizDate(c.next_class), "EEE, MMM d · h:mm a")}` : c.last_visit ? `Last came ${format(bizDate(c.last_visit), "MMM d")}` : null].filter(Boolean).join(" · ")}
                   </p>
                   {(c.phone || c.email) && (
                     <p className="flex flex-wrap gap-x-3 text-xs">

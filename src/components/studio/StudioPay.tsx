@@ -8,12 +8,13 @@ import { formatMoney } from "@/lib/currency";
 import { currentRate, fetchClassPay, fetchInstructors, fetchPayouts, fetchPayRates, studioErrorMessage, type ClassPay, type Instructor, type PayRate, type Payout } from "@/lib/studio";
 import { monthDate, monthKey, monthTotal, rateLabel } from "./pay";
 import { Button } from "@/components/ui/button";
+import { bizDate } from "@/lib/business-clock";
 
 /** What each instructor earned in a month, and whether they were paid. For the owner and managers. */
 export function StudioPay({ version = 0 }: { version?: number }) {
   const { businessId, profile } = useAuth();
   const currency = profile?.currency ?? "USD";
-  const thisMonth = monthKey(new Date());
+  const thisMonth = monthKey(bizDate());
   const [month, setMonth] = useState(thisMonth);
   const [rows, setRows] = useState<ClassPay[]>([]);
   const [instructors, setInstructors] = useState<Instructor[]>([]);
@@ -89,14 +90,14 @@ export function StudioPay({ version = 0 }: { version?: number }) {
                     <button type="button" aria-expanded={expanded} disabled={list.length === 0} onClick={() => setOpen(expanded ? null : i.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{i.name}</span>
-                        <span className="block text-xs text-muted-foreground">{classes} class{classes === 1 ? "" : "es"} · {rateLabel(currentRate(rates, i.id, format(new Date(), "yyyy-MM-dd")), currency)}</span>
+                        <span className="block text-xs text-muted-foreground">{classes} class{classes === 1 ? "" : "es"} · {rateLabel(currentRate(rates, i.id, format(bizDate(), "yyyy-MM-dd")), currency)}</span>
                       </span>
                       {list.length > 0 && <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} />}
                     </button>
                     <span className="text-sm font-semibold">{formatMoney(amount, currency)}</span>
                     {busy === i.id ? <Loader2 className="h-4 w-4 animate-spin" />
                       : payout ? (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Check className="h-4 w-4" /> Paid {format(new Date(payout.paid_at), "MMM d")}
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Check className="h-4 w-4" /> Paid {format(bizDate(payout.paid_at), "MMM d")}
                           <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => void undo(payout)}>Undo</Button></span>
                       ) : ended && amount > 0 ? <Button size="sm" variant="outline" className="rounded-lg" onClick={() => void markPaid(i)}>Mark as paid</Button> : null}
                   </div>
@@ -105,7 +106,7 @@ export function StudioPay({ version = 0 }: { version?: number }) {
                       {payout && payout.amount_cents !== sum.cents && <li className="text-muted-foreground">These classes now add up to {formatMoney(sum.cents, currency)}. Attendance changed after you paid.</li>}
                       {list.map((r) => (
                         <li key={r.session_id} className="flex justify-between gap-3">
-                          <span className="min-w-0"><span className="font-medium">{r.class_name}</span> <span className="text-muted-foreground">{format(new Date(r.starts_at), "EEE, MMM d")} · {r.paid} of {r.attended} counted{r.value_cents !== null ? ` · worth ${formatMoney(r.value_cents, currency)}` : ""}</span></span>
+                          <span className="min-w-0"><span className="font-medium">{r.class_name}</span> <span className="text-muted-foreground">{format(bizDate(r.starts_at), "EEE, MMM d")} · {r.paid} of {r.attended} counted{r.value_cents !== null ? ` · worth ${formatMoney(r.value_cents, currency)}` : ""}</span></span>
                           <span className="shrink-0 font-medium">{formatMoney(r.pay_cents, currency)}</span>
                         </li>
                       ))}

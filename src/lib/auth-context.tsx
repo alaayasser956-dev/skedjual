@@ -2,6 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/data-client";
 import { resolveLocationIds, resolveOwnStaffId, resolvePermissions, type TeamPermissions } from "@/lib/team-access";
+import { DEFAULT_TIMEZONE } from "@/lib/availability";
+import { setBusinessZone } from "@/lib/business-clock";
+import { isDemoDashboard } from "@/lib/demo/demo-mode";
 
 export type { TeamPermissions };
 
@@ -133,7 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select("id, email, business_name, full_name, logo_url, brand_color, currency, timezone, slug, working_hours, slot_interval_minutes, slot_capacity, show_booking_codes, email_branding_enabled, google_review_url, google_place_id, review_request_enabled, approval_status, is_active, features, booking_theme, booking_template, reminder_hours_before, business_module, studio_rules, lead_form_enabled")
       .eq("id", uid)
       .maybeSingle();
-    if (data) setProfile(data as unknown as BusinessProfile);
+    if (!data) return;
+    // The demo's sample bookings are made on the visitor's own clock.
+    setBusinessZone(isDemoDashboard() ? null : data.timezone?.trim() || DEFAULT_TIMEZONE);
+    setProfile(data as unknown as BusinessProfile);
   };
 
   /** Resolve which business this session belongs to, then load that business's profile. */

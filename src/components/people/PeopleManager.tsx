@@ -17,6 +17,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PersonDialog } from "./PersonDialog";
 import { InviteLinkDialog } from "./InviteLinkDialog";
+import { bizDate } from "@/lib/business-clock";
 
 const teamDeleteMember = demoAware(realDelete, demoActions.teamDelete as never);
 const teamSendLink = demoAware(realSendLink, demoActions.teamSendLink as never);
@@ -103,7 +104,7 @@ export function PeopleManager({ onChanged }: { onChanged?: () => void } = {}) {
       if (ids.length > 0) parts.push(ids.map((id) => locations.find((l) => l.id === id)?.name ?? "Deleted location").join(", "));
     } else if (p.employee?.member_id) parts.push(!p.employee.is_active || (isStudio && !loginsOn) ? "Instructor, sign-in is off" : "Instructor");
     if (p.employee) parts.push(isStudio ? (p.employee.is_active ? "Teaches classes" : "Not teaching") : p.employee.is_active ? "Takes bookings" : "Not taking bookings");
-    if (payOn && p.employee?.is_active) parts.push(rateLabel(currentRate(rates, p.employee.id, new Date().toLocaleDateString("en-CA")), profile?.currency ?? "USD"));
+    if (payOn && p.employee?.is_active) parts.push(rateLabel(currentRate(rates, p.employee.id, bizDate().toLocaleDateString("en-CA")), profile?.currency ?? "USD"));
     if (isOwner && !p.login && !p.employee?.member_id) parts.push("Can't sign in");
     return parts.join(" · ");
   };
@@ -181,7 +182,7 @@ export function PeopleManager({ onChanged }: { onChanged?: () => void } = {}) {
           bizId={bizId}
           isOwner={isOwner}
           locations={locations}
-          rate={form.person?.employee ? currentRate(rates, form.person.employee.id, new Date().toLocaleDateString("en-CA")) : null}
+          rate={form.person?.employee ? currentRate(rates, form.person.employee.id, bizDate().toLocaleDateString("en-CA")) : null}
           onClose={() => { setForm(null); void load(); onChanged?.(); }}
           onLink={setLink}
         />

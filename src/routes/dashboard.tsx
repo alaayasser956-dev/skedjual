@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Calendar, CalendarDays, CalendarRange, ChevronRight, Inbox, LayoutDashboard, LogOut, Menu, Repeat, Plus, ScanLine, Settings, Settings2, Shield, Ticket, UserRound, Users, Wallet, X } from "lucide-react";
 import { supabase } from "@/lib/data-client";
 import { useAuth } from "@/lib/auth-context";
+import { businessZone } from "@/lib/business-clock";
 import { findPage } from "@/lib/team-access";
 
 import { Button } from "@/components/ui/button";
@@ -316,7 +317,7 @@ function DashboardLayout() {
               : sendToFirst ? <Navigate to={firstPage} replace />
               : !businessId ? <p className="py-20 text-center text-sm text-muted-foreground">Loading…</p>
               : blocked ? <NoAccess to={firstPage} label={navItems[0]?.label} />
-              : <Outlet />}
+              : <Outlet key={businessZone() ?? "device"} />}
           </div>
         </main>
       </div>
