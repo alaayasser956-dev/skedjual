@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendAppEmail } from "./send-app-email.server";
 import { className } from "./class-name.server";
 import { findLeadMeetings } from "./lead-meetings.server";
+import { bookingWhen } from "./when";
 import { loadVisitParts, partNames } from "./visit.server";
 
 /**
@@ -18,7 +19,7 @@ export async function deliverBookingCancellation(supabase: SupabaseClient<any, a
 
   const [{ data: profile }, { data: service }, classTitle, leadMeetings, visit] = await Promise.all([
     supabase.from("profiles").select("business_name, email, brand_color, slug, timezone").eq("id", booking.user_id).maybeSingle(),
-    booking.service_id ? supabase.from("services").select("name").eq("id", booking.service_id).maybeSingle() : Promise.resolve({ data: null }),
+    booking.service_id ? supabase.from("services").select("name, has_time, has_schedule").eq("id", booking.service_id).maybeSingle() : Promise.resolve({ data: null }),
     className(supabase, booking.class_session_id),
     findLeadMeetings(supabase, [booking]),
     loadVisitParts(supabase, booking, "cancelled"),
@@ -39,8 +40,7 @@ export async function deliverBookingCancellation(supabase: SupabaseClient<any, a
       businessEmail: isLeadMeeting ? undefined : profile?.email || undefined,
       customerName: booking.customer_name,
       serviceName: visit ? partNames(visit) : service?.name || classTitle || "your appointment",
-      dateText: start.toLocaleDateString("en-US", { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" }),
-      timeText: start.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }),
+      ...bookingWhen(start, timeZone, service),
       bookingCode: booking.booking_code,
       brandColor: profile?.brand_color || "#111111",
       rebookUrl: profile?.slug ? `${origin}/book/${profile.slug}` : undefined,

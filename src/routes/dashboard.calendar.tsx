@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAuth } from "@/lib/auth-context";
 import type { WorkingHours } from "@/lib/availability";
 import { sendBookingCancellation } from "@/lib/booking-emails.functions";
+import { whatsAppNumber } from "@/lib/phone";
 import { formatMoney } from "@/lib/currency";
 import { supabase } from "@/lib/data-client";
 import { fetchEmployees, type Employee } from "@/lib/employees";
@@ -274,7 +275,7 @@ function CalendarPage() {
             {opened.customer_phone && (
               <div className="flex gap-2">
                 <Button asChild variant="outline" size="sm" className="rounded-lg"><a href={`tel:${opened.customer_phone.replace(/[^\d+]/g, "")}`}><Phone className="mr-1.5 h-4 w-4" /> Call</a></Button>
-                <Button asChild variant="outline" size="sm" className="rounded-lg"><a href={`https://wa.me/${opened.customer_phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-1.5 h-4 w-4" /> WhatsApp</a></Button>
+                <Button asChild variant="outline" size="sm" className="rounded-lg"><a href={`https://wa.me/${whatsAppNumber(opened.customer_phone)}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-1.5 h-4 w-4" /> WhatsApp</a></Button>
               </div>
             )}
             <div className="flex flex-wrap gap-2 border-t border-border pt-4">

@@ -56,6 +56,7 @@ interface ServiceRow {
   name: string;
   price_cents: number;
   has_time?: boolean;
+  has_schedule?: boolean;
   location_id?: string | null;
 }
 
@@ -105,7 +106,7 @@ function DashboardOverview() {
         ),
         supabase
           .from("services")
-          .select("id, name, price_cents, location_id, has_time")
+          .select("id, name, price_cents, location_id, has_time, has_schedule")
           .eq("user_id", bizId),
         supabase.from("locations").select("id, name").eq("user_id", bizId).order("name"),
       ]);
@@ -228,7 +229,10 @@ function DashboardOverview() {
     };
   }, [allBookings, now]);
 
-  const hasTime = (b: BookingRow) => (b.service_id ? serviceMap.get(b.service_id)?.has_time !== false : true);
+  const hasTime = (b: BookingRow) => {
+    const service = b.service_id ? serviceMap.get(b.service_id) : undefined;
+    return service?.has_time !== false && service?.has_schedule !== false;
+  };
   const what = (b: Visit<BookingRow>) =>
     b.parts.length > 1 ? visitSummary(b.parts.map((p) => ({ name: (p.service_id && serviceMap.get(p.service_id)?.name) || "Service", staff: p.staff_name }))) :
     [b.service_id && serviceMap.get(b.service_id)?.name, b.staff_name && `with ${b.staff_name}`].filter(Boolean).join(" ") || "No service";

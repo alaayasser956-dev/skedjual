@@ -1,8 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
+import { bookingWhen } from "@/lib/email/when";
 
 const InputSchema = z.object({ bookingId: z.string().uuid() });
+/** The owner, or a team member with the bookings section who can read this booking in their own session. */
+async function canContactClient(context: { supabase: SupabaseClient<Database>; userId: string }, booking: { id: string; user_id: string }): Promise<boolean> {
+  const { data: readable } = await context.supabase.from("bookings").select("id").eq("id", booking.id).maybeSingle();
+  if (!readable) return false;
+  if (booking.user_id === context.userId) return true;
+  const { data: member } = await context.supabase.from("team_members").select("owner_id, access, permissions").eq("member_id", context.userId).maybeSingle();
+  const { canManageBookings } = await import("./team-notification-policy");
+  return !!member && member.owner_id === booking.user_id && canManageBookings({ access: member.access, permissions: member.permissions as { bookings?: boolean } });
+}
+
 const PublicInputSchema = InputSchema.extend({ confirmationToken: z.string().min(16).max(128) });
 
 /**
@@ -50,8 +63,8 @@ export const sendBookingRescheduleConfirmation = createServerFn({ method: "POST"
 
 /**
  * Authenticated server function: send a manual booking reminder.
- * The caller (dashboard user) must own the booking. Uses service-role internally
- * after verifying ownership against the booking's user_id.
+ * The caller must own the booking or be a team member who works with bookings and
+ * can read this one. Uses service-role internally after that check.
  */
 export const sendBookingReminder = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => InputSchema.parse(data))
@@ -72,7 +85,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!booking || !booking.customer_email) return { sent: false, reason: "not_found" };
-    if (booking.user_id !== context.userId) return { sent: false, reason: "forbidden" };
+    if (!(await canContactClient(context, booking))) return { sent: false, reason: "forbidden" };
     if (booking.status === "cancelled") return { sent: false, reason: "cancelled" };
 
     const { data: profile } = await supabase
@@ -85,7 +98,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
     if (!canSendReminder(profile)) return { sent: false, reason: "turned_off" };
 
     const { data: service } = booking.service_id
-      ? await supabase.from("services").select("name").eq("id", booking.service_id).maybeSingle()
+      ? await supabase.from("services").select("name, has_time, has_schedule").eq("id", booking.service_id).maybeSingle()
       : { data: null };
 
     const origin = process.env.PUBLIC_SITE_ORIGIN || "https://skedjual.com";
@@ -94,12 +107,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
     const start = new Date(visit?.[0].starts_at ?? booking.starts_at);
     // Show the time in the business's own time zone (the server runs in UTC).
     const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
-    const dateText = start.toLocaleDateString("en-US", {
-      timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
-    });
-    const timeText = start.toLocaleTimeString("en-US", {
-      timeZone, hour: "numeric", minute: "2-digit",
-    });
+    const { dateText, timeText } = bookingWhen(start, timeZone, service);
 
     const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
     const { className } = await import("@/lib/email/class-name.server");
@@ -137,7 +145,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
 /**
  * Authenticated server function: send cancellation email to the customer.
- * Caller must own the booking.
+ * Same access rule as the reminder.
  */
 export const sendBookingCancellation = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => InputSchema.parse(data))
@@ -159,13 +167,7 @@ export const sendBookingCancellation = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!booking) return { sent: false, reason: "not_found" };
     if (booking.status !== "cancelled") return { sent: false, reason: "not_cancelled" };
-    const { data: accessibleBooking } = await context.supabase.from("bookings").select("id").eq("id", booking.id).maybeSingle();
-    if (!accessibleBooking) return { sent: false, reason: "forbidden" };
-    if (booking.user_id !== context.userId) {
-      const { data: member } = await context.supabase.from("team_members").select("owner_id, access, permissions").eq("member_id", context.userId).maybeSingle();
-      const { canManageBookings } = await import("./team-notification-policy");
-      if (!member || member.owner_id !== booking.user_id || !canManageBookings({ access: member.access, permissions: member.permissions as { bookings?: boolean } })) return { sent: false, reason: "forbidden" };
-    }
+    if (!(await canContactClient(context, booking))) return { sent: false, reason: "forbidden" };
     const { notifyBookingCancelled } = await import("@/lib/email/notify-cancellation.server");
     await notifyBookingCancelled(supabase, booking.id, "the business");
     const { deliverBookingCancellation } = await import("@/lib/email/booking-cancelled.server");

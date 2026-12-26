@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { canSendAutomaticReminder } from "@/lib/account-security";
+import { bookingWhen } from "@/lib/email/when";
 
 /**
  * Cron endpoint: scans for upcoming confirmed bookings and enqueues
@@ -60,7 +61,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
             .from("profiles")
             .select("id, business_name, email, brand_color, reminder_hours_before, features, approval_status, is_active, timezone")
             .in("id", userIds),
-          supabase.from("services").select("id, name").in("id", serviceIds as string[]),
+          supabase.from("services").select("id, name, has_time, has_schedule").in("id", serviceIds as string[]),
           supabase.from("class_sessions").select("id, name").in("id", classIds as string[]),
         ]);
         if (profileResult.error || serviceResult.error || classResult.error) {
@@ -68,7 +69,7 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
         }
         const profileMap = new Map((profileResult.data ?? []).map((p) => [p.id, p]));
         // Studio class bookings have no service; the class is named instead.
-        const serviceMap = new Map([...(serviceResult.data ?? []), ...(classResult.data ?? [])].map((s) => [s.id, s]));
+        const serviceMap = new Map<string, { name: string; has_time?: boolean; has_schedule?: boolean }>([...(serviceResult.data ?? []), ...(classResult.data ?? [])].map((s) => [s.id, s]));
 
         const { findLeadMeetings } = await import("@/lib/email/lead-meetings.server");
         const leadMeetings = await findLeadMeetings(supabase, bookings);
@@ -100,18 +101,15 @@ export const Route = createFileRoute("/api/public/hooks/send-reminders")({
           // A salon visit gets one reminder, for its first service.
           const visit = await loadVisitParts(supabase, b);
           if (visit && visit[0].id !== b.id) continue;
+          const service = serviceMap.get(b.service_id ?? b.class_session_id ?? "");
+          // Nothing to be reminded of when the service has no date.
+          if (service?.has_schedule === false) continue;
           considered++;
 
-          const service = serviceMap.get(b.service_id ?? b.class_session_id ?? "");
           const start = new Date(b.starts_at);
           // Show the time in the business's own time zone (the server runs in UTC).
           const timeZone = profile?.timezone || "Africa/Cairo";
-          const dateText = start.toLocaleDateString("en-US", {
-            timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
-          });
-          const timeText = start.toLocaleTimeString("en-US", {
-            timeZone, hour: "numeric", minute: "2-digit",
-          });
+          const { dateText, timeText } = bookingWhen(start, timeZone, service);
 
           const result = await sendAppEmail({
             templateName: "booking-reminder",

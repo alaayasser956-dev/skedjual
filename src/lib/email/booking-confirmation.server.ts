@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendAppEmail } from "./send-app-email.server";
 import { notifyTeamForBooking } from "./notify-team.server";
 import { findLeadMeetings } from "./lead-meetings.server";
+import { bookingWhen } from "./when";
 import { visitSummary } from "@/lib/salon";
 import { loadVisitParts, partNames, staffShares } from "./visit.server";
 
@@ -34,13 +35,13 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
   }
 
   const { data: serviceRow } = booking.service_id
-    ? await supabase.from("services").select("name, staff_members, has_duration, has_time").eq("id", booking.service_id).maybeSingle()
+    ? await supabase.from("services").select("name, staff_members, has_duration, has_time, has_schedule").eq("id", booking.service_id).maybeSingle()
     : { data: null };
   // Studio class bookings have no service; name the class instead.
   const { data: classRow } = !serviceRow && booking.class_session_id
     ? await supabase.from("class_sessions").select("name, instructor_id").eq("id", booking.class_session_id).maybeSingle()
     : { data: null };
-  const service = serviceRow ?? (classRow ? { name: classRow.name, staff_members: [], has_duration: true, has_time: true } : null);
+  const service = serviceRow ?? (classRow ? { name: classRow.name, staff_members: [], has_duration: true, has_time: true, has_schedule: true } : null);
 
   // A salon visit is one email with every service in it.
   const visit = await loadVisitParts(supabase, booking);
@@ -67,12 +68,7 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
   const start = new Date(visit?.[0].starts_at ?? booking.starts_at);
   // Show the time in the business's own time zone (the server runs in UTC).
   const timeZone = (profile as { timezone?: string | null } | null)?.timezone || "Africa/Cairo";
-  const dateText = start.toLocaleDateString("en-US", {
-    timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
-  });
-  const timeText = start.toLocaleTimeString("en-US", {
-    timeZone, hour: "numeric", minute: "2-digit",
-  });
+  const { dateText, timeText } = bookingWhen(start, timeZone, service);
 
   const monthShort = start.toLocaleDateString("en-US", { month: "short", timeZone });
   const dayNumber = start.toLocaleDateString("en-US", { day: "numeric", timeZone });
@@ -95,10 +91,8 @@ export async function deliverBookingConfirmation(supabase: SupabaseClient<any, a
       customerName: booking.customer_name,
       serviceName: visit ? partNames(visit) : service?.name || "your appointment",
       dateText,
-      monthShort,
-      dayNumber,
-      weekdayShort,
-      timeText: service?.has_time === false ? "" : timeText,
+      ...(dateText ? { monthShort, dayNumber, weekdayShort } : {}),
+      timeText,
       durationMinutes: service?.has_duration === false ? undefined : visit ? visit.reduce((sum, p) => sum + p.duration_minutes, 0) : booking.duration_minutes,
       bookingCode: booking.booking_code,
       ticketUrl,
