@@ -18,6 +18,7 @@ import { BookingStage, BookingProgress } from "@/components/booking/BookingStage
 import { StudioTimetable } from "@/components/studio/StudioTimetable";
 import { PhoneInput } from "@/components/booking/PhoneInput";
 import { fullPhone } from "@/lib/phone";
+import { sendBookingConfirmation } from "@/lib/booking-emails.functions";
 import { SalonBooking } from "@/components/booking/SalonBooking";
 import { LeadForm } from "@/components/booking/LeadForm";
 import { parseLeadQuestions, parsePageMode, type PublicLeadForm } from "@/lib/lead-form";
@@ -363,9 +364,7 @@ function PublicBookingPage() {
     setTicketUrl(isDemoBookingPage() ? null : `${window.location.origin}/ticket?b=${bookingId}&t=${confirmationToken}`);
     setStep("done");
     // Fire-and-forget confirmation email (don't block UI)
-    if (!isDemoBookingPage()) void import("@/lib/booking-emails.functions").then(({ sendBookingConfirmation }) =>
-      sendBookingConfirmation({ data: { bookingId, confirmationToken } }).catch(() => {})
-    );
+    if (!isDemoBookingPage()) void sendBookingConfirmation({ data: { bookingId, confirmationToken } }).catch(() => {});
   };
 
 

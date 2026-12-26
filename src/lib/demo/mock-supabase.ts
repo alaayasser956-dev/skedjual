@@ -282,6 +282,7 @@ function rpc(name: string, args: Row): Result {
       const b = db.bookings.find((x) => x.id === args.p_booking_id);
       if (!b) return fail("Booking not found");
       if (b.confirmation_token !== args.p_token) return fail("Invalid QR code");
+      if (b.status === "cancelled") return fail("This booking was cancelled");
       const already_completed = b.status === "completed";
       b.status = "completed";
       writeDb(db);

@@ -26,10 +26,11 @@ import { toast } from "sonner";
 import { BookingQRCode, encodeBookingQR } from "@/components/BookingQRCode";
 import { LEAD_MEETING_NOTE } from "@/lib/booking-ticket";
 import { useServerFn } from "@tanstack/react-start";
-import { sendBookingReminder, sendBookingCancellation } from "@/lib/booking-emails.functions";
+import { sendBookingReminder, sendBookingCancellation, sendBookingRescheduleConfirmation } from "@/lib/booking-emails.functions";
 import { whatsAppNumber } from "@/lib/phone";
 import { demoAware, isDemoDashboard } from "@/lib/demo/demo-mode";
 import { demoActions } from "@/lib/demo/mock-supabase";
+import { sendTeamBookingEvent } from "@/lib/team-booking-events.functions";
 
 
 export const Route = createFileRoute("/dashboard/bookings")({
@@ -611,14 +612,10 @@ function EditBookingDialog({ booking, services, onClose, onSaved }: {
     setSaving(false);
     if (error) return toast.error(error.message);
     if (moved && booking.status !== "cancelled") {
-      if (!isDemoDashboard()) void import("@/lib/booking-emails.functions").then(({ sendBookingRescheduleConfirmation }) =>
-        sendBookingRescheduleConfirmation({ data: { bookingId: booking.id } }).catch(() => {})
-      );
+      if (!isDemoDashboard()) void sendBookingRescheduleConfirmation({ data: { bookingId: booking.id } }).catch(() => {});
     }
     if (!moved && booking.status !== "cancelled") {
-      if (!isDemoDashboard()) void import("@/lib/team-booking-events.functions").then(({ sendTeamBookingEvent }) =>
-        sendTeamBookingEvent({ data: { bookingId: booking.id, kind: "updated" } }).catch(() => {})
-      );
+      if (!isDemoDashboard()) void sendTeamBookingEvent({ data: { bookingId: booking.id, kind: "updated" } }).catch(() => {});
     }
     toast.success(moved && booking.status !== "cancelled" && email.trim() ? "Booking updated. We're emailing the client the new time." : "Booking updated");
     onClose();
