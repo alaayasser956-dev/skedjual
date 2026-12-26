@@ -1,8 +1,31 @@
 import { createRouter, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { isMissingFileError, scheduleReload } from "./lib/stale-page";
 import { routeTree } from "./routeTree.gen";
 
 function DefaultErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
+  const missingFile = isMissingFileError(error);
+  const [updating, setUpdating] = useState(missingFile);
+
+  useEffect(() => {
+    if (!missingFile) return;
+    const stop = scheduleReload();
+    setUpdating(!!stop);
+    return stop ?? undefined;
+  }, [missingFile]);
+
+  if (updating) {
+    return (
+      <div role="status" className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md text-center">
+          <div className="mx-auto mb-6 h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-foreground" />
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Getting the latest version</h1>
+          <p className="mt-2 text-sm text-muted-foreground">This page will open in a moment.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -35,6 +58,7 @@ function DefaultErrorComponent({ error, reset }: ErrorComponentProps) {
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
             onClick={() => {
+              if (missingFile) return window.location.reload();
               router.invalidate();
               reset();
             }}

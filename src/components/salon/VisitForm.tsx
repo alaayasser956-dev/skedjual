@@ -14,6 +14,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatMoney } from "@/lib/currency";
 import { lengthLabel, visitError, type PlannedService, type Visit, type VisitRow, type VisitTime } from "@/lib/salon";
+import { sendBookingRescheduleConfirmation } from "@/lib/booking-emails.functions";
+import { sendTeamBookingEvent } from "@/lib/team-booking-events.functions";
 
 interface ServiceRow {
   id: string;
@@ -182,11 +184,9 @@ export function VisitForm({ visit, start, day, onClose, onSaved }: Props) {
     const moved = !!visit && Date.parse(visit.starts_at) !== Date.parse(startsAt);
     const live = !visit || visit.status !== "cancelled";
     if (moved && live) {
-      void import("@/lib/booking-emails.functions").then(({ sendBookingRescheduleConfirmation }) =>
-        sendBookingRescheduleConfirmation({ data: { bookingId: leadId } }).catch(() => {}));
+      void sendBookingRescheduleConfirmation({ data: { bookingId: leadId } }).catch(() => {});
     } else if (live) {
-      void import("@/lib/team-booking-events.functions").then(({ sendTeamBookingEvent }) =>
-        sendTeamBookingEvent({ data: { bookingId: leadId, kind: visit ? "updated" : "created" } }).catch(() => {}));
+      void sendTeamBookingEvent({ data: { bookingId: leadId, kind: visit ? "updated" : "created" } }).catch(() => {});
     }
     toast.success(!visit ? "Visit added" : moved && live && picker.contact.email ? "Visit updated. We're emailing the client the new time." : "Visit updated");
     onSaved();

@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { sendTeamBookingEvent } from "@/lib/team-booking-events.functions";
 
 interface StaffLite { id: string; name: string; is_active?: boolean }
 export interface BookingFormService {
@@ -112,8 +113,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
     }).select("id").single();
     if (error) return fail(error.message);
     if (added && !isDemoDashboard()) {
-      void import("@/lib/team-booking-events.functions").then(({ sendTeamBookingEvent }) =>
-        sendTeamBookingEvent({ data: { bookingId: added.id, kind: "created" } }).catch(() => {}));
+      void sendTeamBookingEvent({ data: { bookingId: added.id, kind: "created" } }).catch(() => {});
     }
     toast.success("Booking added");
     onCreated();

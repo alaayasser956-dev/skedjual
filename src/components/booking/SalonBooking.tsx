@@ -16,6 +16,7 @@ import { nowIn, timeZoneLabel } from "@/lib/availability";
 import type { BookingTemplate } from "@/lib/booking-templates";
 import { formatMoney } from "@/lib/currency";
 import { lengthLabel, visitError, type PlannedService, type VisitTime } from "@/lib/salon";
+import { sendBookingConfirmation } from "@/lib/booking-emails.functions";
 
 interface SalonService {
   id: string;
@@ -138,8 +139,7 @@ export function SalonBooking({ business, services, locations, categories, timeZo
       plan: row.plan as unknown as PlannedService[],
     });
     setStep("done");
-    void import("@/lib/booking-emails.functions").then(({ sendBookingConfirmation }) =>
-      sendBookingConfirmation({ data: { bookingId: row.booking_id, confirmationToken: row.confirmation_token } }).catch(() => {}));
+    void sendBookingConfirmation({ data: { bookingId: row.booking_id, confirmationToken: row.confirmation_token } }).catch(() => {});
   };
 
   const restart = () => {
