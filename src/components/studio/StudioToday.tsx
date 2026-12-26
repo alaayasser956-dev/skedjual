@@ -16,6 +16,7 @@ import { SellPackageDialog } from "./SellPackageDialog";
 import { StudioHeader } from "./StudioGate";
 import { monthDate, monthKey, monthTotal } from "./pay";
 import { useStudioRefs } from "./useStudioRefs";
+import { bizDate } from "@/lib/business-clock";
 
 /** How far back unfinished attendance is still brought up. */
 const LOOK_BACK_DAYS = 14;
@@ -30,7 +31,7 @@ export function StudioToday() {
   const payOn = isStaff && features.studio_commission_enabled !== false && (!membership || membership.access === "full");
   const scanOn = isStaff && features.qr_enabled !== false && permissions.scan === true;
   const { instructors, rooms } = useStudioRefs(businessId);
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => bizDate());
   const [sessions, setSessions] = useState<ClassSession[]>([]);
   const [counts, setCounts] = useState<Record<string, SessionCount>>({});
   const [renewals, setRenewals] = useState<Renewal[]>([]);
@@ -43,7 +44,7 @@ export function StudioToday() {
 
   const load = useCallback(async () => {
     if (!businessId) return;
-    const today = startOfDay(new Date());
+    const today = startOfDay(bizDate());
     const from = addDays(today, -LOOK_BACK_DAYS), to = addDays(today, 8);
     try {
       const [s, c] = await Promise.all([fetchSessions(businessId, from, to), fetchSessionCounts(businessId, from, to)]);
@@ -51,7 +52,7 @@ export function StudioToday() {
       setState("ok");
     } catch { setState("failed"); return; }
     if (packagesOn) {
-      const list = clientsToRenew(await fetchActivePackages(businessId), new Date()).slice(0, 50);
+      const list = clientsToRenew(await fetchActivePackages(businessId), bizDate()).slice(0, 50);
       if (list.length) {
         const { data } = await supabase.from("imported_clients").select("id, name").in("id", list.map((r) => r.clientId));
         setNames(Object.fromEntries((data ?? []).map((r) => [r.id, r.name])));
@@ -59,9 +60,9 @@ export function StudioToday() {
       setRenewals(list);
     }
     if (payOn) {
-      const thisMonth = monthKey(new Date()), lastMonth = monthKey(new Date(), -1);
+      const thisMonth = monthKey(bizDate()), lastMonth = monthKey(bizDate(), -1);
       try {
-        const [rows, payouts] = await Promise.all([fetchClassPay(businessId, addDays(monthDate(lastMonth), -1), addDays(new Date(), 1)), fetchPayouts(businessId)]);
+        const [rows, payouts] = await Promise.all([fetchClassPay(businessId, addDays(monthDate(lastMonth), -1), addDays(bizDate(), 1)), fetchPayouts(businessId)]);
         const paid = new Set(payouts.filter((p) => p.month === lastMonth).map((p) => p.employee_id));
         setPay({ soFar: monthTotal(rows.filter((r) => r.month === thisMonth)).cents, owed: monthTotal(rows.filter((r) => r.month === lastMonth && !paid.has(r.instructor_id))).cents });
       } catch { setPay(null); }
@@ -69,15 +70,15 @@ export function StudioToday() {
   }, [businessId, packagesOn, payOn]);
   useEffect(() => {
     void load();
-    const clock = window.setInterval(() => setNow(new Date()), 60_000);
-    const onVisible = () => { if (document.visibilityState === "visible") { setNow(new Date()); void load(); } };
+    const clock = window.setInterval(() => setNow(bizDate()), 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") { setNow(bizDate()); void load(); } };
     document.addEventListener("visibilitychange", onVisible);
     return () => { window.clearInterval(clock); document.removeEventListener("visibilitychange", onVisible); };
   }, [load]);
 
   const ends = (s: ClassSession) => Date.parse(s.starts_at) + s.duration_minutes * 60_000;
-  const todays = sessions.filter((s) => isSameDay(new Date(s.starts_at), now));
-  const later = sessions.filter((s) => Date.parse(s.starts_at) > now.getTime() && !isSameDay(new Date(s.starts_at), now)).slice(0, 5);
+  const todays = sessions.filter((s) => isSameDay(bizDate(s.starts_at), now));
+  const later = sessions.filter((s) => Date.parse(s.starts_at) > now.getTime() && !isSameDay(bizDate(s.starts_at), now)).slice(0, 5);
   const next = sessions.find((s) => ends(s) > now.getTime());
   const unfinished = useMemo(() => classesToFinish(sessions, counts, now).reverse(), [sessions, counts, now]);
   const cap = (s: ClassSession) => counts[s.id]?.capacity ?? s.capacity;
@@ -101,7 +102,7 @@ export function StudioToday() {
     const c = counts[s.id];
     const booked = c?.booked ?? 0;
     const over = ends(s) <= now.getTime();
-    const start = new Date(s.starts_at);
+    const start = bizDate(s.starts_at);
     return (
       <li key={s.id}>
         <button type="button" onClick={() => open(s)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-secondary/40 sm:gap-4 sm:px-5">
@@ -117,7 +118,7 @@ export function StudioToday() {
     );
   };
 
-  const nextStart = next && new Date(next.starts_at);
+  const nextStart = next && bizDate(next.starts_at);
   const minutes = nextStart ? differenceInMinutes(nextStart, now) : 0;
   const happening = !!nextStart && nextStart <= now;
   const nextCount = next ? counts[next.id] : undefined;
@@ -170,7 +171,7 @@ export function StudioToday() {
               <ul className="divide-y divide-border">
                 {unfinished.slice(0, 6).map(({ session: s, open: left }) => (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5">
-                    <div className="min-w-0"><p className="truncate text-sm font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{format(new Date(s.starts_at), isSameDay(new Date(s.starts_at), now) ? "'Today' h:mm a" : "EEE, MMM d · h:mm a")} · {left} not marked</p></div>
+                    <div className="min-w-0"><p className="truncate text-sm font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{format(bizDate(s.starts_at), isSameDay(bizDate(s.starts_at), now) ? "'Today' h:mm a" : "EEE, MMM d · h:mm a")} · {left} not marked</p></div>
                     <div className="flex gap-2">
                       <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => open(s)}>Take attendance</Button>
                       <Button size="sm" variant="outline" className="rounded-lg" disabled={busy !== null} onClick={() => void markAll(s)}>{busy === s.id && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Everyone came</Button>
@@ -204,7 +205,7 @@ export function StudioToday() {
                   <ul className="divide-y divide-border">
                     {renewals.slice(0, 8).map((r) => (
                       <li key={r.clientId} className="flex items-center justify-between gap-3 px-5 py-3">
-                        <div className="min-w-0"><p className="truncate text-sm font-medium">{names[r.clientId] ?? "Client"}</p><p className="text-xs text-muted-foreground">{r.left === 0 ? "No sessions left" : [sessionsLeftLabel(r.left), r.expiresAt && `ends ${format(new Date(r.expiresAt), "MMM d")}`].filter(Boolean).join(", ")}</p></div>
+                        <div className="min-w-0"><p className="truncate text-sm font-medium">{names[r.clientId] ?? "Client"}</p><p className="text-xs text-muted-foreground">{r.left === 0 ? "No sessions left" : [sessionsLeftLabel(r.left), r.expiresAt && `ends ${format(bizDate(r.expiresAt), "MMM d")}`].filter(Boolean).join(", ")}</p></div>
                         <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setSelling(r)}>Renew</Button>
                       </li>
                     ))}

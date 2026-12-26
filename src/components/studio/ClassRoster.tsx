@@ -15,6 +15,7 @@ import { decodeBookingQR } from "@/components/BookingQRCode";
 import { SellPackageDialog } from "@/components/studio/SellPackageDialog";
 import { TicketScanner, type ScanResult } from "@/components/studio/TicketScanner";
 import { fetchRoster, sessionsLeftLabel, studioErrorMessage, type Attendance, type ClassSession, type RosterEntry } from "@/lib/studio";
+import { bizDate } from "@/lib/business-clock";
 
 interface ClientHit { id: string; name: string; email: string | null; phone: string | null; client_code: string | null }
 
@@ -62,9 +63,9 @@ export function ClassRoster({
   const gone = rows.filter((r) => r.status === "cancelled");
   const attended = live.filter((r) => r.attendance === "attended").length;
   const unmarked = live.filter((r) => (r.attendance ?? "booked") === "booked").length;
-  const start = new Date(session.starts_at);
+  const start = bizDate(session.starts_at);
   // Attendance opens half an hour before the class, for people who come early.
-  const opens = new Date(start.getTime() - 30 * 60_000);
+  const opens = bizDate(start.getTime() - 30 * 60_000);
   const canMark = session.status === "scheduled" && opens.getTime() <= Date.now();
   const started = start.getTime() <= Date.now();
   const scanOn = profile?.features?.qr_enabled !== false;

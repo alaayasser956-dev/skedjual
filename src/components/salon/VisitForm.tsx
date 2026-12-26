@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/currency";
 import { lengthLabel, visitError, type PlannedService, type Visit, type VisitRow, type VisitTime } from "@/lib/salon";
 import { sendBookingRescheduleConfirmation } from "@/lib/booking-emails.functions";
 import { sendTeamBookingEvent } from "@/lib/team-booking-events.functions";
+import { bizDate } from "@/lib/business-clock";
 
 interface ServiceRow {
   id: string;
@@ -67,8 +68,8 @@ export function VisitForm({ visit, start, day, onClose, onSaved }: Props) {
   const [loading, setLoading] = useState(true);
   const [lines, setLines] = useState<Line[]>(() => visit?.parts.filter((p) => p.service_id).map((p) => line(p.service_id!, p.staff_id ?? "", p.duration_minutes)) ?? []);
   const [placeId, setPlaceId] = useState("");
-  const from = visit ? new Date(visit.starts_at) : start?.at;
-  const [date, setDate] = useState(() => (from ? format(from, "yyyy-MM-dd") : day ?? format(new Date(), "yyyy-MM-dd")));
+  const from = visit ? bizDate(visit.starts_at) : start?.at;
+  const [date, setDate] = useState(() => (from ? format(from, "yyyy-MM-dd") : day ?? format(bizDate(), "yyyy-MM-dd")));
   const [time, setTime] = useState(() => (from ? format(from, "HH:mm") : ""));
   const [notes, setNotes] = useState(visit?.notes ?? "");
   const [pending, setPending] = useState(visit?.status === "pending");
@@ -120,7 +121,7 @@ export function VisitForm({ visit, start, day, onClose, onSaved }: Props) {
   };
   const change = (key: string, patch: Partial<Line>) => setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
-  const at = date && time ? new Date(`${date}T${time}`) : null;
+  const at = date && time ? bizDate(`${date}T${time}`) : null;
   const startsAt = at && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
   const itemsKey = JSON.stringify(lines.map((l) => ({ service_id: l.serviceId, staff_id: l.staffId || null, minutes: toMinutes(l.minutes) })));
   const total = lines.reduce((sum, l) => sum + toMinutes(l.minutes), 0);
@@ -128,7 +129,7 @@ export function VisitForm({ visit, start, day, onClose, onSaved }: Props) {
   const starts = useMemo(() => {
     const items = JSON.parse(itemsKey) as { minutes: number }[];
     let t = startsAt ? Date.parse(startsAt) : 0;
-    return items.map((i) => { const s = new Date(t); t += i.minutes * 60_000; return s; });
+    return items.map((i) => { const s = bizDate(t); t += i.minutes * 60_000; return s; });
   }, [itemsKey, startsAt]);
 
   // Who is free at this time. When it doesn't fit, each service is checked alone to point at the problem.
@@ -193,8 +194,8 @@ export function VisitForm({ visit, start, day, onClose, onSaved }: Props) {
   };
 
   const name = (id: string | null | undefined) => employees.find((e) => e.id === id)?.name;
-  const now = () => { const d = new Date(); setDate(format(d, "yyyy-MM-dd")); setTime(format(d, "HH:mm")); };
-  const dayChips = [0, 1].map((n) => ({ label: n ? "Tomorrow" : "Today", value: format(addDays(new Date(), n), "yyyy-MM-dd") }));
+  const now = () => { const d = bizDate(); setDate(format(d, "yyyy-MM-dd")); setTime(format(d, "HH:mm")); };
+  const dayChips = [0, 1].map((n) => ({ label: n ? "Tomorrow" : "Today", value: format(addDays(bizDate(), n), "yyyy-MM-dd") }));
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
@@ -278,8 +279,8 @@ export function VisitForm({ visit, start, day, onClose, onSaved }: Props) {
                   <p className="text-xs text-muted-foreground">Free times</p>
                   <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
                     {free.map((f) => {
-                      const value = format(new Date(f.starts_at), "HH:mm");
-                      return <span key={f.starts_at} className="shrink-0"><Chip selected={time === value} onClick={() => setTime(value)}>{format(new Date(f.starts_at), "h:mm a")}</Chip></span>;
+                      const value = format(bizDate(f.starts_at), "HH:mm");
+                      return <span key={f.starts_at} className="shrink-0"><Chip selected={time === value} onClick={() => setTime(value)}>{format(bizDate(f.starts_at), "h:mm a")}</Chip></span>;
                     })}
                   </div>
                 </div>

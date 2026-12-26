@@ -1,5 +1,6 @@
 import { addDays, startOfDay } from "date-fns";
 import { weeklyOccurrences, type ClassSession } from "./studio";
+import { bizDate } from "@/lib/business-clock";
 
 /** How far a weekly class is planned at a time: about three months. */
 export const PLAN_DAYS = 90;
@@ -24,7 +25,7 @@ export const slotOf = (d: Date): Slot => ({ day: d.getDay(), time: `${pad(d.getH
 export const slotKey = (s: Slot) => `${s.day} ${s.time}`;
 const at = (d: Date, time: string) => {
   const [h = 0, m = 0] = time.split(":").map(Number);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
+  return bizDate(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
 };
 const sortSlots = (slots: Slot[]) => [...slots].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.time.localeCompare(b.time));
 
@@ -38,7 +39,7 @@ function mostCommon<T>(values: T[]): T {
 function weeklySlots(sessions: ClassSession[]): Slot[] {
   const n = new Map<string, { slot: Slot; count: number }>();
   for (const s of sessions) {
-    const slot = slotOf(new Date(s.starts_at));
+    const slot = slotOf(bizDate(s.starts_at));
     const found = n.get(slotKey(slot));
     if (found) found.count += 1; else n.set(slotKey(slot), { slot, count: 1 });
   }
@@ -58,7 +59,7 @@ export function groupClasses(sessions: ClassSession[], now: Date): PlannedClass[
     list.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
     const pick = <K extends keyof ClassSession>(k: K) => mostCommon(list.map((s) => s[k]));
     return {
-      key, weekly: list[0]!.recurrence_group !== null, sessions: list, slots: weeklySlots(list), last: new Date(list[list.length - 1]!.starts_at),
+      key, weekly: list[0]!.recurrence_group !== null, sessions: list, slots: weeklySlots(list), last: bizDate(list[list.length - 1]!.starts_at),
       base: {
         ...list[0]!, name: pick("name"), description: pick("description"), class_type: pick("class_type"), kind: pick("kind"), instructor_id: pick("instructor_id"),
         room_id: pick("room_id"), location_id: pick("location_id"), duration_minutes: pick("duration_minutes"), capacity: pick("capacity"), price_cents: pick("price_cents"),
@@ -95,14 +96,14 @@ export function planChanges(c: PlannedClass, slots: Slot[], until: Date, now: Da
   const end = addDays(startOfDay(until), 1).getTime();
   const changes: PlanChanges = { add: [], move: [], cancel: [] };
   for (const session of c.sessions) {
-    const start = new Date(session.starts_at);
+    const start = bizDate(session.starts_at);
     const key = slotKey(slotOf(start));
     if (start.getTime() >= end || removed.has(key)) { changes.cancel.push(session); continue; }
     const time = movedTo.get(key);
     // Today's class may already be past its new time; it stays where it is.
     if (time && at(start, time).getTime() > now.getTime()) changes.move.push({ session, to: at(start, time) });
   }
-  const first = startOfDay(new Date(c.sessions[0]!.starts_at));
+  const first = startOfDay(bizDate(c.sessions[0]!.starts_at));
   const today = startOfDay(now);
   const from = first.getTime() > addDays(today, 7).getTime() ? first : today;
   const addedKeys = new Set(added.map(slotKey));

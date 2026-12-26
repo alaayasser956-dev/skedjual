@@ -13,6 +13,7 @@ import { useStudioRefs } from "@/components/studio/useStudioRefs";
 import { fetchSessions, studioErrorMessage } from "@/lib/studio";
 import { groupClasses, PLAN_DAYS, planChanges, slotsLabel, type PlannedClass } from "@/lib/studio-plan";
 import { countBooked, saveWeeklyClass, stopClassDates } from "@/lib/studio-plan-save";
+import { bizDate } from "@/lib/business-clock";
 
 export const Route = createFileRoute("/dashboard/studio/class-list")({
   head: () => ({ meta: [{ title: "Classes | SKEDJUAL" }] }),
@@ -33,7 +34,7 @@ function ClassListPage() {
 
   const load = useCallback(async () => {
     if (!businessId) return;
-    const now = new Date();
+    const now = bizDate();
     try {
       setClasses(groupClasses(await fetchSessions(businessId, now, addDays(now, 730)), now));
       setState("ok");
@@ -45,7 +46,7 @@ function ClassListPage() {
     setBusy(c.key);
     try {
       const until = addDays(c.last, PLAN_DAYS);
-      const plan = planChanges(c, c.slots, until, new Date());
+      const plan = planChanges(c, c.slots, until, bizDate());
       await saveWeeklyClass(c, {}, {
         name: c.base.name, description: c.base.description, class_type: c.base.class_type, kind: c.base.kind, instructor_id: c.base.instructor_id, room_id: c.base.room_id,
         location_id: c.base.location_id, duration_minutes: c.base.duration_minutes, capacity: c.base.capacity, price_cents: c.base.price_cents,
@@ -76,12 +77,12 @@ function ClassListPage() {
 
   const row = (c: PlannedClass) => {
     const teacher = instructors.find((i) => i.id === c.base.instructor_id)?.name ?? "No instructor yet";
-    const ending = c.weekly && differenceInCalendarDays(c.last, new Date()) < ENDING_DAYS;
+    const ending = c.weekly && differenceInCalendarDays(c.last, bizDate()) < ENDING_DAYS;
     return (
       <li key={c.key} className="flex items-center gap-2 pr-3">
         <button type="button" onClick={() => edit(c)} className="min-w-0 flex-1 px-4 py-4 text-left transition-colors hover:bg-secondary/40 sm:px-5">
           <span className="block truncate font-medium">{c.base.name}</span>
-          <span className="block text-sm">{c.weekly ? slotsLabel(c.slots) : format(new Date(c.base.starts_at), "EEEE, MMM d 'at' h:mm a")}</span>
+          <span className="block text-sm">{c.weekly ? slotsLabel(c.slots) : format(bizDate(c.base.starts_at), "EEEE, MMM d 'at' h:mm a")}</span>
           <span className="block text-xs text-muted-foreground">{[teacher, `${c.base.duration_minutes} min`, `${c.base.capacity} ${c.base.capacity === 1 ? "spot" : "spots"}`, c.weekly && `Until ${format(c.last, "MMM d")}`].filter(Boolean).join(" · ")}</span>
         </button>
         {busy === c.key ? <Loader2 className="mx-3 h-4 w-4 animate-spin" /> : (
@@ -108,7 +109,7 @@ function ClassListPage() {
     </section>
   );
 
-  const add = <Button className="rounded-xl" onClick={() => setTarget({ mode: "new", date: new Date() })}><Plus className="mr-1 h-4 w-4" /> Add class</Button>;
+  const add = <Button className="rounded-xl" onClick={() => setTarget({ mode: "new", date: bizDate() })}><Plus className="mr-1 h-4 w-4" /> Add class</Button>;
 
   return (
     <div className="mx-auto max-w-4xl">

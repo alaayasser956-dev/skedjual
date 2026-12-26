@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { fetchSessions, studioErrorMessage, type ClassKind, type ClassSession, type Instructor, type StudioRoom } from "@/lib/studio";
 import { PLAN_DAYS, planChanges, planDates, slotKey, slotsLabel, timeLabel, type PlannedClass, type Slot } from "@/lib/studio-plan";
 import { addClassDates, emailMoved, saveWeeklyClass, type ClassFields } from "@/lib/studio-plan-save";
+import { bizDate } from "@/lib/business-clock";
 
 /** A new class, every date of a weekly class, or one single date. */
 export type EditorTarget = { mode: "new"; date: Date } | { mode: "weekly"; planned: PlannedClass } | { mode: "date"; session: ClassSession };
@@ -23,7 +24,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0];
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const LENGTHS = [30, 45, 50, 55, 60, 75, 90, 120];
 const day = (d: Date) => format(d, "yyyy-MM-dd");
-const parseDay = (v: string) => { const [y = 0, m = 1, d = 1] = v.split("-").map(Number); return new Date(y, m - 1, d); };
+const parseDay = (v: string) => { const [y = 0, m = 1, d = 1] = v.split("-").map(Number); return bizDate(y, m - 1, d); };
 const validDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && parseDay(v).getFullYear() > 2000;
 
 export function ClassEditor({ target, onClose, onSaved, instructors, rooms, locations }: {
@@ -50,7 +51,7 @@ function EditorForm({ target, onClose, onSaved, instructors, rooms, locations }:
   const roomsOn = profile?.features?.studio_rooms_enabled !== false && rooms.length > 0;
   const isNew = target.mode === "new";
   const base = target.mode === "weekly" ? target.planned.base : target.mode === "date" ? target.session : null;
-  const firstDay = target.mode === "new" ? target.date : new Date(target.mode === "date" ? target.session.starts_at : target.planned.sessions[0]!.starts_at);
+  const firstDay = target.mode === "new" ? target.date : bizDate(target.mode === "date" ? target.session.starts_at : target.planned.sessions[0]!.starts_at);
 
   const [weekly, setWeekly] = useState(target.mode !== "date");
   const [name, setName] = useState(base?.name ?? "");
@@ -77,7 +78,7 @@ function EditorForm({ target, onClose, onSaved, instructors, rooms, locations }:
   // Classes this studio already ran, so adding one again takes a tap.
   useEffect(() => {
     if (!isNew || !businessId) return;
-    fetchSessions(businessId, addDays(new Date(), -90), addDays(new Date(), PLAN_DAYS)).then((all) => {
+    fetchSessions(businessId, addDays(bizDate(), -90), addDays(bizDate(), PLAN_DAYS)).then((all) => {
       const byName = new Map<string, ClassSession>();
       for (const s of all) byName.set(s.name.trim().toLowerCase(), s);
       setEarlier([...byName.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8));
@@ -110,7 +111,7 @@ function EditorForm({ target, onClose, onSaved, instructors, rooms, locations }:
 
   const plan = useMemo(() => {
     if (!weekly || !validDay(until)) return null;
-    const now = new Date();
+    const now = bizDate();
     if (target.mode === "weekly") return planChanges(target.planned, unique, parseDay(until), now);
     return validDay(from) ? { add: planDates(unique, parseDay(from), parseDay(until), now), move: [], cancel: [] } : null;
   }, [weekly, until, from, unique, target]);
@@ -241,7 +242,7 @@ function EditorForm({ target, onClose, onSaved, instructors, rooms, locations }:
               )}
               <div className={`space-y-1.5 ${isNew ? "" : "col-span-2"}`}>
                 <Label htmlFor="ce-until">Last day</Label>
-                <Input id="ce-until" type="date" required min={isNew ? from : day(new Date())} value={until} onChange={(e) => setUntil(e.target.value)} className="rounded-xl" />
+                <Input id="ce-until" type="date" required min={isNew ? from : day(bizDate())} value={until} onChange={(e) => setUntil(e.target.value)} className="rounded-xl" />
               </div>
             </div>
           </>

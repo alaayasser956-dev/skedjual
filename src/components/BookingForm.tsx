@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { sendTeamBookingEvent } from "@/lib/team-booking-events.functions";
+import { bizDate } from "@/lib/business-clock";
 
 interface StaffLite { id: string; name: string; is_active?: boolean }
 export interface BookingFormService {
@@ -42,7 +43,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
   // Someone who only sees their own bookings adds them for themselves.
   const [staffId, setStaffId] = useState(ownStaffId ?? "");
   const [locationId, setLocationId] = useState(allowedLocationIds?.[0] ?? "");
-  const [date, setDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [date, setDate] = useState(() => format(bizDate(), "yyyy-MM-dd"));
   const [time, setTime] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [duration, setDuration] = useState("30");
@@ -102,7 +103,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
       customer_email: picker.contact.email,
       customer_phone: picker.contact.phone || null,
       service_id: service?.id ?? null,
-      starts_at: new Date(`${date}T${time}`).toISOString(),
+      starts_at: bizDate(`${date}T${time}`).toISOString(),
       duration_minutes: Math.max(5, Math.min(480, parseInt(duration) || 30)),
       notes: notes.trim() || null,
       status,
@@ -119,7 +120,7 @@ export function BookingForm({ services, locations, onClose, onCreated }: Props) 
     onCreated();
   };
 
-  const dayChips = [0, 1].map((n) => ({ label: n ? "Tomorrow" : "Today", value: format(addDays(new Date(), n), "yyyy-MM-dd") }));
+  const dayChips = [0, 1].map((n) => ({ label: n ? "Tomorrow" : "Today", value: format(addDays(bizDate(), n), "yyyy-MM-dd") }));
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
